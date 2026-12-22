@@ -6,7 +6,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "ClientLevelMixin", "EntityRenderDispatcherMixin", "FogRendererMixin", "GameRendererMixin", "GlStateManagerMixin", "GuiMixin", "ScreenEffectRendererMixin",
-    "ItemRendererMixin", "LevelRendererAccess", "LevelRendererMixin", "LightTextureAccess", "MinecraftMixin",
+    "ItemRendererMixin", "LevelRendererAccess", "LevelRendererMixin", "LightTextureAccess", "MinecraftMixin", "NetherPortalBlockMixin",
     "OptionsMixin", "RenderStateShardMixin", "RenderSystemMixin", "ShaderInstanceMixin",
     "SodiumChunkRendererMixin", "SodiumShaderLoaderMixin"
   ],

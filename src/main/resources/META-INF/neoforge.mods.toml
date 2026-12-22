@@ -3,25 +3,34 @@ loaderVersion = "[4,)"
 license = "MPL-2.0"
 
 [[mods]]
-modId = "tracefx"
+modId = "eomcraft_atmosphere"
 version = "${version}"
-displayName = "TraceFX"
-authors = "Unofficial port. Trace shaders by Exers"
-description = '''The Trace shaders as a mod of their own, without Iris. Colored block light and bounce light are left out.'''
+displayName = "Eomcraft Atmosphere"
+authors = "dja5474. Trace shaders by Exers (unofficial port)"
+description = '''Weather, portal and End effects together with the Trace shaders, as a mod of its own. Works without Iris and next to it.'''
 
 [[mixins]]
-config = "tracefx.mixins.json"
+config = "eomcraft_atmosphere.mixins.json"
 
-[[dependencies.tracefx]]
+[[dependencies.eomcraft_atmosphere]]
 modId = "neoforge"
 type = "required"
 versionRange = "[21.1.0,21.2)"
 ordering = "NONE"
 side = "CLIENT"
 
-[[dependencies.tracefx]]
+[[dependencies.eomcraft_atmosphere]]
 modId = "minecraft"
 type = "required"
 versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "CLIENT"
+
+# The former name of this mod. Both at once would draw everything twice.
+[[dependencies.eomcraft_atmosphere]]
+modId = "tracefx"
+type = "incompatible"
+reason = "TraceFX is now called Eomcraft Atmosphere. Remove the old tracefx jar."
+versionRange = "*"
 ordering = "NONE"
 side = "CLIENT"

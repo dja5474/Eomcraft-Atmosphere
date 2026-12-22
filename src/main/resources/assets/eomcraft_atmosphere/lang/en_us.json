@@ -1,0 +1,18 @@
+{
+  "eomcraft_atmosphere.settings": "Eomcraft Atmosphere Shaders",
+  "eomcraft_atmosphere.enabled": "Shaders",
+  "eomcraft_atmosphere.profile": "Profile",
+  "eomcraft_atmosphere.custom": "Custom",
+  "eomcraft_atmosphere.reset": "Reset",
+  "eomcraft_atmosphere.apply": "Apply",
+  "eomcraft_atmosphere.on": "Shaders on",
+  "eomcraft_atmosphere.off": "Shaders off",
+  "eomcraft_atmosphere.failed": "Eomcraft Atmosphere could not start and shows the normal picture. The game log has the details.",
+  "eomcraft_atmosphere.problem.driver": "Eomcraft Atmosphere needs a graphics driver with OpenGL 4.3 or newer, the shaders stay off.",
+  "eomcraft_atmosphere.iris": "An Iris shader pack is in use, so only the weather and portal effects run.",
+  "eomcraft_atmosphere.problem.embeddium": "Eomcraft Atmosphere does not support Embeddium. Use Sodium instead, or neither.",
+  "eomcraft_atmosphere.problem.mac": "macOS only has OpenGL 4.1, Eomcraft Atmosphere needs 4.3. The shaders stay off.",
+  "key.eomcraft_atmosphere.toggle": "Turn Shaders On/Off",
+  "key.eomcraft_atmosphere.settings": "Shader Settings",
+  "key.categories.eomcraft_atmosphere": "Eomcraft Atmosphere"
+}

@@ -1,11 +1,16 @@
 package dev.tracefx.mixin;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.tracefx.Effects;
 import dev.tracefx.Pipeline;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,6 +22,7 @@ abstract class LevelRendererMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void tracefx$beginLevel(DeltaTracker delta, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
                                     Matrix4f view, Matrix4f projection, CallbackInfo ci) {
+        Effects.beginLevel(camera, delta.getGameTimeDeltaPartialTick(false), view, projection);
         Pipeline.beginLevel(camera, delta.getGameTimeDeltaPartialTick(false), view, projection);
     }
 
@@ -27,6 +33,32 @@ abstract class LevelRendererMixin {
         if (Pipeline.drawSky(camera, partial, view, projection)) {
             ci.cancel();
         }
+    }
+
+    @Inject(method = "renderEndSky", at = @At("HEAD"), cancellable = true)
+    private void tracefx$endSky(PoseStack pose, CallbackInfo ci) {
+        if (Effects.endSky()) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "renderSnowAndRain", at = @At("HEAD"), cancellable = true)
+    private void tracefx$weather(LightTexture light, float partial, double x, double y, double z, CallbackInfo ci) {
+        if (Effects.replacesWeather()) {
+            ci.cancel();
+        } else {
+            Pipeline.weather(true);
+        }
+    }
+
+    @Inject(method = "renderSnowAndRain", at = @At("RETURN"))
+    private void tracefx$weatherDone(LightTexture light, float partial, double x, double y, double z, CallbackInfo ci) {
+        Pipeline.weather(false);
+    }
+
+    @Inject(method = "blockChanged", at = @At("HEAD"))
+    private void tracefx$blockChanged(BlockGetter level, BlockPos pos, BlockState before, BlockState after, int flags, CallbackInfo ci) {
+        Effects.blockChanged(pos, before, after);
     }
 
     @Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"))

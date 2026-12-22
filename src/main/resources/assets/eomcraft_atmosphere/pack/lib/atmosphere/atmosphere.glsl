@@ -210,7 +210,7 @@ vec3 ApplyFogLayer(vec3 sceneColor, float radius, vec3 rayDirection, vec3 player
 #ifdef WEATHER_BLIZZARD
     float blizzard = BlizzardAmount() * SkyWeatherShown();
     if (blizzard > 0.0) {
-        amount = 1.0 - (1.0 - amount) * exp(-0.010 * blizzard * radius);
+        amount = 1.0 - (1.0 - amount) * exp(-(0.010 * blizzard + 0.07 * tfxWhiteout) * radius);
     }
 #endif
     if (amount <= 0.0) {

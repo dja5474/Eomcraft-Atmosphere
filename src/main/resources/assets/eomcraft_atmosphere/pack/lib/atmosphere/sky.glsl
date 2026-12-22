@@ -170,8 +170,8 @@ vec3 SkyGradient(vec3 rayDirection, float height) {
 #ifdef WEATHER_BLIZZARD
     float blizzard = BlizzardAmount();
     if (blizzard > 0.0) {
-        vec3 pale = vec3(dot(gradient, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.88, 0.92, 1.00) + 0.05;
-        gradient = mix(gradient, pale, blizzard * 0.55);
+        vec3 pale = vec3(dot(gradient, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.88, 0.92, 1.00) + 0.05 + vec3(0.13, 0.17, 0.21) * clamp(tfxWhiteout, 0.0, 1.0);
+        gradient = mix(gradient, pale, blizzard * mix(0.55, 0.85, clamp(tfxWhiteout, 0.0, 1.0)));
     }
 #endif
 

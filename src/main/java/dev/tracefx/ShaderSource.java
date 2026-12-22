@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * vertex names become variables that {@link TraceShaders} fills in.
  */
 public final class ShaderSource {
-    private static final String ROOT = "/assets/tracefx/pack";
+    private static final String ROOT = "/assets/eomcraft_atmosphere/pack";
     private static final Pattern INCLUDE = Pattern.compile("^\\s*#include \"(/[^\"]+)\"\\s*$");
     private static final Pattern PLAIN_UNIFORM = Pattern.compile("^\\s*uniform\\s+(?:bool|int|float|[ib]?vec[234]|mat[234])\\s+\\w+\\s*;.*$");
     private static final Pattern SAMPLER = Pattern.compile("^\\s*uniform\\s+(u?sampler[23]D)\\s+(\\w+)\\s*;.*$");
@@ -54,6 +54,13 @@ public final class ShaderSource {
         return VERSION + body(path, end, defines);
     }
 
+    /** A shader of the effects, which work without Trace and so without its uniform block. */
+    public static String effect(String path) {
+        StringBuilder out = new StringBuilder("#version 330 core\n");
+        include(path, out, 0);
+        return out.toString();
+    }
+
     /** The same without the version line, to append to a shader that already has one. */
     public static String body(String path, boolean end, String defines) {
         return body(path, end, defines, null);
@@ -64,6 +71,9 @@ public final class ShaderSource {
         StringBuilder out = new StringBuilder(HEADER);
         if (end) {
             out.append("#define TRACE_END 1\n");
+        }
+        if (Options.on("FX_END_DUST")) {
+            out.append("#define FX_END_DUST 1\n");
         }
         out.append(defines).append(FrameUniforms.block(end));
         if (shim != null) {

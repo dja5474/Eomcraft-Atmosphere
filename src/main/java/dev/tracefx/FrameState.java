@@ -338,8 +338,9 @@ public final class FrameState {
             }
         }
         FrameUniforms.set("sandstormCycle", storm);
+        FrameUniforms.set("tfxWhiteout", Effects.whiteout());
         FrameUniforms.set("stormAmount", overworldSky
-                ? clamp(storm * clamp(SMOOTHED.get("warm")) * Options.number("WEATHER_SANDSTORM_STRENGTH")) : 0.0f);
+                ? clamp(max(storm * clamp(SMOOTHED.get("warm")) * Options.number("WEATHER_SANDSTORM_STRENGTH"), Effects.sand())) : 0.0f);
     }
 
     /** Iris' smooth(): a half-life given in tenths of a second. */

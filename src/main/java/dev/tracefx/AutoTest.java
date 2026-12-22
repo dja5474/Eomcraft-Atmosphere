@@ -133,6 +133,16 @@ final class AutoTest {
                 Screenshot.grab(new File(mc.gameDirectory, "."), argument + ".png", mc.getMainRenderTarget(), text -> { });
                 wait = 5;
             }
+            case "irispack" -> {
+                try {
+                    Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                    Object config = api.getMethod("getConfig").invoke(api.getMethod("getInstance").invoke(null));
+                    Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig").getMethod("setShadersEnabledAndApply", boolean.class)
+                            .invoke(config, argument.equals("true"));
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
             case "quit" -> mc.stop();
             default -> { }
         }

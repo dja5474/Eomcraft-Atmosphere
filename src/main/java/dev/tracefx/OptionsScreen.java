@@ -26,7 +26,7 @@ public final class OptionsScreen extends OptionsSubScreen {
     }
 
     OptionsScreen(Screen parent, String page) {
-        super(parent, Minecraft.getInstance().options, page.isEmpty() ? Component.translatable("tracefx.settings") : OptionNames.page(page));
+        super(parent, Minecraft.getInstance().options, page.isEmpty() ? Component.translatable("eomcraft_atmosphere.settings") : OptionNames.page(page));
         this.page = page;
         if (page.isEmpty()) {
             applied = Options.snapshot();
@@ -37,7 +37,7 @@ public final class OptionsScreen extends OptionsSubScreen {
     protected void addOptions() {
         List<AbstractWidget> widgets = new ArrayList<>();
         if (page.isEmpty()) {
-            widgets.add(CycleButton.onOffBuilder(Options.enabled()).create(0, 0, 150, 20, Component.translatable("tracefx.enabled"),
+            widgets.add(CycleButton.onOffBuilder(Options.enabled()).create(0, 0, 150, 20, Component.translatable("eomcraft_atmosphere.enabled"),
                     (button, value) -> {
                         applied = Options.snapshot();
                         TraceFX.setEnabled(value);
@@ -48,10 +48,10 @@ public final class OptionsScreen extends OptionsSubScreen {
                 profiles.add(0, "");
             }
             CycleButton<String> button = CycleButton.<String>builder(name -> name.isEmpty()
-                    ? Component.translatable("tracefx.custom") : OptionNames.profile(name))
+                    ? Component.translatable("eomcraft_atmosphere.custom") : OptionNames.profile(name))
                     .withValues(profiles).withInitialValue(current == null ? "" : current)
                     .withTooltip(name -> name.isEmpty() ? null : tooltip("profile." + name))
-                    .create(0, 0, 150, 20, Component.translatable("tracefx.profile"), (self, value) -> {
+                    .create(0, 0, 150, 20, Component.translatable("eomcraft_atmosphere.profile"), (self, value) -> {
                         if (!value.isEmpty()) {
                             Options.applyProfile(value);
                         }
@@ -69,9 +69,9 @@ public final class OptionsScreen extends OptionsSubScreen {
             }
         }
         list.addSmall(widgets);
-        if (page.isEmpty() && TraceFX.problem() != null) {
+        if (page.isEmpty() && TraceFX.notice() != null) {
             list.addSmall(new net.minecraft.client.gui.components.StringWidget(310, 20,
-                    Component.translatable(TraceFX.problem()), font), null);
+                    Component.translatable(TraceFX.notice()), font), null);
         }
     }
 
@@ -96,7 +96,7 @@ public final class OptionsScreen extends OptionsSubScreen {
     @Override
     protected void addFooter() {
         LinearLayout row = layout.addToFooter(LinearLayout.horizontal().spacing(8));
-        row.addChild(Button.builder(Component.translatable("tracefx.reset"), button -> {
+        row.addChild(Button.builder(Component.translatable("eomcraft_atmosphere.reset"), button -> {
             if (page.isEmpty()) {
                 Options.reset();
             } else {
@@ -108,7 +108,7 @@ public final class OptionsScreen extends OptionsSubScreen {
             }
             minecraft.setScreen(page.isEmpty() ? copy() : new OptionsScreen(lastScreen, page));
         }).width(98).build());
-        row.addChild(Button.builder(Component.translatable("tracefx.apply"), button -> applyChanges()).width(98).build());
+        row.addChild(Button.builder(Component.translatable("eomcraft_atmosphere.apply"), button -> applyChanges()).width(98).build());
         row.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).width(98).build());
     }
 

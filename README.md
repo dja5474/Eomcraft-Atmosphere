@@ -1,24 +1,39 @@
-# Eomcraft-Atmosphere
+# Eomcraft Atmosphere
 
-## TraceFX
-
-셰이더팩 **Trace 2.3.2**(제작: Exers)를 **Iris 없이** 쓰는 모드로 옮긴 비공식 포트입니다.
+셰이더팩 **Trace 2.3.2**(제작: Exers)를 Iris 없이 쓰는 모드로 옮기고, 날씨와 포탈, 엔드 효과를 더한 비공식 모드입니다. 버전 0.1
 
 - 마인크래프트 1.21.1, NeoForge 21.1.x, 클라이언트 전용 (서버에는 필요 없음)
-- OpenGL 4.3 이상 그래픽 드라이버 (Windows/Linux. macOS는 4.1까지라 불가)
+- OpenGL 4.3 이상 그래픽 드라이버 (Windows/Linux. macOS는 4.1까지라 Trace 셰이더 불가)
 
 ### 설치와 조작
 
-`tracefx-neoforge-1.21.1-1.0.0.jar`를 `mods` 폴더에 넣습니다. **Iris는 빼야 합니다.** 함께 있으면 안내만 띄우고 셰이더를 끕니다.
+`eomcraft-atmosphere-neoforge-1.21.1-0.1.jar`를 `mods` 폴더에 넣습니다. 예전 `tracefx-…-1.0.0.jar`는 **지워야 합니다.**
 
 | 키 | 기능 |
 | --- | --- |
-| K | 셰이더 켜기/끄기 |
-| O | 셰이더 설정 (모드 목록의 설정 버튼도 같음) |
+| K | Trace 셰이더 켜기/끄기 |
+| O | 설정 (모드 목록의 설정 버튼도 같음) |
 
-설정은 `config/tracefx.json`에 저장됩니다. 프로필은 Trace, 시네마틱, 으스스함, 감자, NASA 감자입니다.
+설정은 `config/eomcraft_atmosphere.json`에 저장됩니다. 예전 `config/tracefx.json`이 있으면 처음에 그 값을 읽습니다.
 
-### 들어 있는 기능
+### 날씨와 포탈 효과
+
+설정의 "날씨와 포탈" 화면에서 하나씩 끄고 켤 수 있습니다. Trace 셰이더를 꺼도 동작합니다.
+
+- **커스텀 비:** 구름 앞에 그려지고, 지붕에서 멈추고, 바닥에 튀는 비와 눈
+- **블리자드:** 눈 내리는 지역에 뇌우가 칠 때
+- **모래폭풍:** 비나 뇌우가 올 때 사막, 사바나, 악지
+- **네더 포탈:** 포탈 전체 크기에 맞춘 소용돌이와 불티
+- **엔드 하늘, 엔드 먼지:** 성운, 별, 블랙홀, 떠다니는 빛 알갱이
+- **포탈 광채, 엔드 포탈 빛기둥:** 엔드 포탈의 빛, 눈을 끼울 때 튀는 불꽃, 위로 솟는 빛
+
+### Iris와 함께 쓰기
+
+- Iris 셰이더팩을 켜면 이 모드의 Trace 셰이더는 쉬고, 날씨와 포탈 효과는 팩 화면 위에 그려집니다.
+- Iris 셰이더팩을 끄면 Trace 셰이더가 다시 켜집니다.
+- 셰이더팩을 쓰는 동안 엔드 하늘은 그 팩의 것이 나옵니다.
+
+### Trace에서 옮긴 기능
 
 - 외곽선, 후광, 테두리 빛
 - 물 스타일 4종, 해안 거품, 물살, 깊이 색, 물속 효과
@@ -40,7 +55,8 @@
 ### 호환성
 
 - Sodium 0.6.13, 0.8.15에서 시험했습니다. Sodium 없이도 됩니다.
-- Iris, Oculus, Embeddium과는 함께 쓸 수 없습니다.
+- Iris 1.8.12(Sodium 0.6.13)에서 시험했습니다. Oculus는 같은 방식으로 처리하지만 시험하지 않았습니다.
+- Embeddium과 함께 쓰면 Trace 셰이더가 꺼집니다.
 - Distant Horizons와 Voxy의 먼 지형에는 효과가 적용되지 않습니다. 시험하지 않았습니다.
 - 자체 셰이더로 그리는 모드는 원래 모습으로 보이거나 어긋날 수 있습니다.
 
@@ -54,4 +70,4 @@ gradle build
 
 ### 라이선스
 
-Mozilla Public License 2.0 (`LICENSE`). 출처는 `CREDITS.txt`, 포함된 다른 프로젝트의 라이선스는 `THIRD-PARTY-LICENSES.txt`에 있습니다. Trace: Copyright (C) 2026 Exers.
+Mozilla Public License 2.0 (`LICENSE`). 출처는 `CREDITS.txt`, 포함된 다른 프로젝트의 라이선스는 `THIRD-PARTY-LICENSES.txt`에 있습니다. Trace: Copyright (C) 2026 Exers. 날씨와 포탈 효과는 Let There Be Atmosphere의 기능 목록과 모습을 참고해 새로 만들었으며, 그 모드의 코드와 셰이더, 텍스처는 들어 있지 않습니다.

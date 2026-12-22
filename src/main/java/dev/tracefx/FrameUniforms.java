@@ -69,6 +69,7 @@ public final class FrameUniforms {
             float mistFloor
             float flickerTime
             float skyWeatherShown
+            float tfxWhiteout
             float dustStormCycle
             float sandstormCycle
             float stormAmount

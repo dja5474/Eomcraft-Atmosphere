@@ -144,7 +144,7 @@ public final class TraceShaders {
 
     private TraceShader load(String name, VertexFormat format, int outputs, String vertex, String fragment) throws IOException {
         String unique = name + "_" + generation;
-        StringBuilder json = new StringBuilder("{\"vertex\":\"tracefx:" + unique + "\",\"fragment\":\"tracefx:" + unique + "\",\"samplers\":[");
+        StringBuilder json = new StringBuilder("{\"vertex\":\"" + TraceFX.ID + ":" + unique + "\",\"fragment\":\"" + TraceFX.ID + ":" + unique + "\",\"samplers\":[");
         if (!vertex.contains("#define TFX_NO_TEXTURE")) {
             json.append("{\"name\":\"Sampler0\"}");
         }

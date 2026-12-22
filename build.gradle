@@ -4,7 +4,7 @@ plugins {
 }
 version = mod_version
 group = 'dev.tracefx'
-base { archivesName = "tracefx-neoforge-${minecraft_version}" }
+base { archivesName = "eomcraft-atmosphere-neoforge-${minecraft_version}" }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 repositories {
     maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
@@ -19,7 +19,7 @@ neoForge {
             if (System.getProperty('dump')) systemProperty 'tracefx.dump', 'true'
         }
     }
-    mods { tracefx { sourceSet sourceSets.main } }
+    mods { eomcraft_atmosphere { sourceSet sourceSets.main } }
 }
 dependencies {
     if (System.getProperty('sodium')) runtimeOnly "maven.modrinth:sodium:${System.getProperty('sodium')}"

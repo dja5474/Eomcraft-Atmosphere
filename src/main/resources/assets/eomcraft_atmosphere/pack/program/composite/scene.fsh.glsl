@@ -522,6 +522,9 @@ vec3 ApplyMotes(vec3 color, ivec2 pixel, ScenePixel sp) {
     Mote mote;
 #ifdef BIOME_MOTES
     if (IsEnd()) {
+#ifdef FX_END_DUST
+        return color;
+#endif
         MoteLook look = MoteLook(4.0, 0.22, vec3(0.0, 0.3 * frameTimeCounter, 0.0), -7.0, 9.0, MOTE_END, 0.5, 0.5,
                                  0.25, 0.0);
         if (Motes(dir, surfaceDistance, look, mote) > 0.0) {

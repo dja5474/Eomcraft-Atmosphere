@@ -54,7 +54,7 @@ public final class Options {
     }
 
     public static void load() {
-        for (String file : List.of("/lib/settings.glsl", "/lib/post/kit_settings.glsl")) {
+        for (String file : List.of("/lib/settings.glsl", "/lib/post/kit_settings.glsl", "/tracefx/effect_settings.glsl")) {
             for (String line : ShaderSource.read(file).split("\n")) {
                 if (line.startsWith("#if defined TRACE_END") || line.startsWith("#if STYLE == 1")) {
                     break;
@@ -77,6 +77,10 @@ public final class Options {
         }
         loadPages();
         Path path = path();
+        if (!Files.exists(path)) {
+            // The settings from when this mod was called TraceFX.
+            path = path.resolveSibling("tracefx.json");
+        }
         if (Files.exists(path)) {
             try {
                 Map<String, String> read = new Gson().fromJson(Files.readString(path), new TypeToken<Map<String, String>>() { }.getType());
@@ -185,7 +189,7 @@ public final class Options {
     }
 
     private static Path path() {
-        return FMLPaths.CONFIGDIR.get().resolve("tracefx.json");
+        return FMLPaths.CONFIGDIR.get().resolve("eomcraft_atmosphere.json");
     }
 
     public static boolean enabled() {
@@ -225,6 +229,13 @@ public final class Options {
 
     public static Map<String, String> snapshot() {
         return new TreeMap<>(CHANGED);
+    }
+
+    /** The values that Trace's shaders are built from. The effects read theirs while drawing. */
+    static Map<String, String> pipelineSnapshot() {
+        Map<String, String> out = new TreeMap<>(CHANGED);
+        out.keySet().removeIf(name -> name.startsWith("FX_") && !name.equals("FX_END_DUST"));
+        return out;
     }
 
     public static void restore(Map<String, String> values) {

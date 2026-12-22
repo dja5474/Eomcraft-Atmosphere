@@ -61,7 +61,7 @@ public final class Tex {
             case GL_R8, GL_R32F -> GL_RED;
             case GL_R8UI -> GL_RED_INTEGER;
             case GL_RGBA16UI -> GL_RGBA_INTEGER;
-            case GL_RG16F -> GL_RG;
+            case GL_RG16F, GL_RG32F -> GL_RG;
             case GL_R11F_G11F_B10F -> GL_RGB;
             case GL_DEPTH_COMPONENT32F -> GL_DEPTH_COMPONENT;
             default -> GL_RGBA;
@@ -72,7 +72,7 @@ public final class Tex {
         return switch (format) {
             case GL_R32UI, GL_RG32UI -> GL_UNSIGNED_INT;
             case GL_RGBA16UI -> GL_UNSIGNED_SHORT;
-            case GL_DEPTH_COMPONENT32F, GL_R32F, GL_RGBA16F, GL_RG16F, GL_R11F_G11F_B10F -> GL_FLOAT;
+            case GL_DEPTH_COMPONENT32F, GL_R32F, GL_RGBA16F, GL_RG16F, GL_RG32F, GL_R11F_G11F_B10F -> GL_FLOAT;
             default -> GL_UNSIGNED_BYTE;
         };
     }

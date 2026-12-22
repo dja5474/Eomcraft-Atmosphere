@@ -13,6 +13,9 @@ int MotesActiveMask() {
     int mask = 0;
 #ifdef BIOME_MOTES
     if (IsEnd()) {
+#ifdef FX_END_DUST
+        return 0;
+#endif
         return 1;
     }
 #endif

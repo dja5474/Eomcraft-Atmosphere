@@ -79,6 +79,26 @@ public final class Prog {
         glUniform1i(glGetUniformLocation(id, uniform), value);
     }
 
+    public void set(String uniform, int x, int y, int z) {
+        glUniform3i(glGetUniformLocation(id, uniform), x, y, z);
+    }
+
+    public void set(String uniform, float value) {
+        glUniform1f(glGetUniformLocation(id, uniform), value);
+    }
+
+    public void set(String uniform, float x, float y) {
+        glUniform2f(glGetUniformLocation(id, uniform), x, y);
+    }
+
+    public void set(String uniform, float x, float y, float z) {
+        glUniform3f(glGetUniformLocation(id, uniform), x, y, z);
+    }
+
+    public void set(String uniform, float x, float y, float z, float w) {
+        glUniform4f(glGetUniformLocation(id, uniform), x, y, z, w);
+    }
+
     public void set(String uniform, Matrix4f value) {
         glUniformMatrix4fv(glGetUniformLocation(id, uniform), false, value.get(matrix));
     }

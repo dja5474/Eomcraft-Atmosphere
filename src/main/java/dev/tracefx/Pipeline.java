@@ -70,7 +70,7 @@ public final class Pipeline {
     private static Matrix4f cleanProjection;
     private static Prog copyDepth;
 
-    private final Map<String, String> options = Options.snapshot();
+    private final Map<String, String> options = Options.pipelineSnapshot();
     private final boolean end;
     private final boolean hdr = Options.on("HDR");
     private final boolean volumetric = Options.on("ATMOSPHERE_VOLUMETRIC");
@@ -91,6 +91,9 @@ public final class Pipeline {
     private RenderTarget target;
     private boolean captured;
     private boolean translucentPending;
+    /** The game's own rain and snow were drawn into their own texture this frame. */
+    private boolean weatherDrawn;
+    private boolean weatherOpen;
     private int groundRevision = -1;
     private Vec3 groundCamera = Vec3.ZERO;
 
@@ -111,7 +114,7 @@ public final class Pipeline {
 
     /** True when the shaders are on in this world, also outside of drawing. Chunk building asks for this. */
     public static boolean active() {
-        return Options.enabled() && !failed && TraceFX.problem() == null;
+        return Options.enabled() && !failed && !IrisCompat.packInUse() && TraceFX.problem() == null;
     }
 
     public static void sectionChanged(int x, int y, int z) {
@@ -148,12 +151,16 @@ public final class Pipeline {
         phase = Phase.NONE;
         cleanProjection = null;
         Minecraft mc = Minecraft.getInstance();
+        if (IrisCompat.update() && IrisCompat.packInUse()) {
+            // Iris builds the chunks anew by itself when its shader pack changes.
+            free();
+        }
         if (!active() || mc.level == null || mc.gameRenderer.isPanoramicMode()) {
             return;
         }
         boolean end = mc.level.dimension() == Level.END;
         try {
-            if (instance == null || instance.end != end || !instance.options.equals(Options.snapshot())) {
+            if (instance == null || instance.end != end || !instance.options.equals(Options.pipelineSnapshot())) {
                 free();
                 STATE.save();
                 try {
@@ -179,7 +186,7 @@ public final class Pipeline {
         }
         free();
         Minecraft mc = Minecraft.getInstance();
-        mc.gui.getChat().addMessage(Component.translatable("tracefx.failed").withStyle(ChatFormatting.RED));
+        mc.gui.getChat().addMessage(Component.translatable("eomcraft_atmosphere.failed").withStyle(ChatFormatting.RED));
         // The chunks were built for the shaders.
         mc.levelRenderer.allChanged();
     }
@@ -237,6 +244,30 @@ public final class Pipeline {
         if (drawing()) {
             phase = Phase.TRANSLUCENT;
             instance.translucentPending = true;
+        }
+    }
+
+    /**
+     * The game draws rain and snow. The clouds only come in the composite passes and would cover them, so they go into a
+     * texture that is laid over the finished picture.
+     */
+    public static void weather(boolean start) {
+        if (!drawing() || boundFbo != instance.target.frameBufferId || start == instance.weatherOpen) {
+            return;
+        }
+        instance.weatherOpen = start;
+        Tex tex = instance.textures.get(start ? "weather" : "colortex0");
+        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex.id, 0);
+        if (start) {
+            outputs(1);
+            if (!instance.weatherDrawn) {
+                instance.weatherDrawn = true;
+                glClearBufferfv(GL_COLOR, 0, new float[4]);
+            }
+            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                    GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+        } else {
+            RenderSystem.defaultBlendFunc();
         }
     }
 
@@ -522,6 +553,7 @@ public final class Pipeline {
             textures.put(name, cleared(Tex.create2D(format, w, h, true)));
             spare.put(name, cleared(Tex.create2D(format, w, h, true)));
         }
+        textures.put("weather", Tex.create2D(GL_RGBA8, w, h, false));
         textures.put("colortex3", Tex.create2D(GL_RGBA8, w, h, true));
         textures.put("colortex14", Tex.create2D(hdr ? GL_RGBA8 : GL_RGBA16F, w, h, true));
         textures.put("colortex9", cleared(Tex.create2D(GL_RGBA16F, scale(w, 0.51f), scale(h, 0.51f), true)));
@@ -540,7 +572,7 @@ public final class Pipeline {
     }
 
     private static final List<String> SCREEN_SIZED = List.of("colortex0", "colortex2", "colortex12", "colortex3", "colortex14",
-            "colortex9", "colortex11", "colortex15", "shaftHistorySampler", "depthtex0", "depthtex1", "worldDepth", "solidDepth");
+            "colortex9", "colortex11", "colortex15", "shaftHistorySampler", "depthtex0", "depthtex1", "worldDepth", "solidDepth", "weather");
 
     private void releaseTargets() {
         for (String name : SCREEN_SIZED) {
@@ -635,6 +667,7 @@ public final class Pipeline {
         drawBuffers(1);
         outputs = 1;
         translucentPending = false;
+        weatherDrawn = false;
         STATE.restore();
         // The game binds its framebuffer before this, but not necessarily through the call we listen to.
         boundFbo = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
@@ -868,6 +901,10 @@ public final class Pipeline {
         glViewport(0, 0, width, height);
         programs.get("final").use();
         glDrawArrays(GL_TRIANGLES, 0, 3);
+        if (weatherDrawn) {
+            Effects.weatherLayer(textures.get("weather"));
+        }
+        Effects.draw(textures.get("solidDepth").id);
     }
 
     private void mips(String name) {
@@ -879,6 +916,6 @@ public final class Pipeline {
     /** Null when the graphics driver can run the shaders, else the reason in the language file. */
     static String driverProblem() {
         var caps = GL.getCapabilities();
-        return caps.OpenGL43 ? null : "tracefx.problem.driver";
+        return caps.OpenGL43 ? null : "eomcraft_atmosphere.problem.driver";
     }
 }
