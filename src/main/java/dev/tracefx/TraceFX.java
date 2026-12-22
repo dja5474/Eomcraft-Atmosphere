@@ -75,7 +75,7 @@ public final class TraceFX {
         RenderLevelStageEvent.Stage stage = event.getStage();
         if (!Pipeline.drawing()) {
             if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-                Effects.solidDone();
+                Effects.solidDone(false);
             } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
                 Effects.draw(0);
             }

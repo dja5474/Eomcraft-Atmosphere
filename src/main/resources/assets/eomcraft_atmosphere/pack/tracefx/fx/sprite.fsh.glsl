@@ -26,6 +26,15 @@ void main() {
             discard;
         }
         rgb = p.x + p.y == 0 ? mix(rgb, vec3(1.0), 0.7) : rgb;
+    } else if (shape == 7) {
+        // Four pixels, two of them hotter.
+        ivec2 p = ivec2(floor(local * 1.999));
+        rgb = p.x == p.y ? mix(rgb, vec3(1.0, 0.97, 0.80), 0.6) : rgb * 0.72;
+    } else if (shape == 8) {
+        ivec2 p = ivec2(floor(local * 4.999));
+        if ((0x04EFE64 >> (p.y * 5 + p.x) & 1) == 0) {
+            discard;
+        }
     } else if (shape > 0) {
         // Snowflakes of 5 by 5 pixels.
         ivec2 p = abs(ivec2(floor(local * 4.999)) - 2);

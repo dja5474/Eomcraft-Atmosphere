@@ -242,6 +242,9 @@ public final class Pipeline {
     /** Solid things are done, the next chunk layer is the translucent one. */
     public static void solidDone() {
         if (drawing()) {
+            // Only the colors, the rest of the lava stays as it is.
+            outputs(1);
+            Effects.solidDone(true);
             phase = Phase.TRANSLUCENT;
             instance.translucentPending = true;
         }

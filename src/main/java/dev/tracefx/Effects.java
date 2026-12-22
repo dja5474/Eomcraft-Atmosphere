@@ -4,9 +4,13 @@ import static org.lwjgl.opengl.GL11C.*;
 import static org.lwjgl.opengl.GL13C.GL_TEXTURE0;
 import static org.lwjgl.opengl.GL13C.glActiveTexture;
 import static org.lwjgl.opengl.GL14C.glBlendFuncSeparate;
+import static org.lwjgl.opengl.GL15C.*;
+import static org.lwjgl.opengl.GL20C.glEnableVertexAttribArray;
 import static org.lwjgl.opengl.GL30C.*;
 import static org.lwjgl.opengl.GL31C.glDrawArraysInstanced;
+import static org.lwjgl.opengl.GL33C.glVertexAttribDivisor;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.tracefx.gl.GlState;
 import dev.tracefx.gl.Prog;
 import dev.tracefx.gl.Tex;
@@ -48,6 +52,8 @@ public final class Effects {
     private static final int SPRITE_END = 4;
     private static final int SPRITE_NETHER = 5;
     private static final int SPRITE_BURST = 6;
+    private static final int SPRITE_EMBER = 7;
+    private static final int SPRITE_ASH = 8;
     private static final double PORTAL_REACH = 48.0;
     private static final GlState STATE = new GlState();
 
@@ -94,10 +100,20 @@ public final class Effects {
     private static final Drift GRAINS = new Drift(40.0f, 26.0f);
     private static final Drift DUST = new Drift(44.0f, 30.0f);
 
+    private static final Drift EMBERS = new Drift(40.0f, 28.0f);
+    private static final Drift ASHES = new Drift(36.0f, 26.0f);
+
     private static Prog streak;
     private static Prog sprite;
     private static Prog portal;
     private static Prog screen;
+    private static Prog lava;
+    private static Prog lavaSurface;
+    private static int lavaVao;
+    private static int lavaRows;
+    private static int lavaCount;
+    /** How much of the surroundings is lava, from 0 to 1, slowly following. */
+    private static float lavaShare;
     private static int vao;
     private static Tex columns;
     private static ByteBuffer columnData;
@@ -157,6 +173,7 @@ public final class Effects {
 
     public static void blockChanged(BlockPos pos, BlockState before, BlockState after) {
         Portals.changed(pos, before, after, time);
+        Lava.blockChanged(pos, before, after);
     }
 
     // ---------------------------------------------------------------- every tick
@@ -166,6 +183,8 @@ public final class Effects {
             level = mc.level;
             mapCenter = null;
             Portals.clear();
+            Lava.clear();
+            lavaShare = 0.0f;
             for (int i = 0; i < 4; i++) {
                 SHARE[i] = SMOOTH[i] = 0.0f;
             }
@@ -183,6 +202,10 @@ public final class Effects {
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         if (on("FX_NETHER_PORTAL") || on("FX_PORTAL_GLOW") || on("FX_END_PORTAL_AIR")) {
             Portals.tick(level, eye, mc.options.getEffectiveRenderDistance() + 1, time);
+        }
+        if (on("FX_LAVA_SURFACE") || on("FX_LAVA_PARTICLES")) {
+            Lava.tick(level, eye, time, on("FX_LAVA_PARTICLES") ? Options.number("FX_LAVA_PARTICLES_AMOUNT") : 0.0f);
+            lavaShare += (Math.min(Lava.blocks / 6000.0f, 1.0f) - lavaShare) * 0.03f;
         }
         if (surface(level) && level.getRainLevel(1.0f) > 0.0f && (on("FX_RAIN") || on("FX_BLIZZARD") || on("FX_SANDSTORM"))) {
             BlockPos center = BlockPos.containing(eye);
@@ -273,6 +296,8 @@ public final class Effects {
         GUSTS.move(dt, wx * 24.0 * gust, -1.6, wz * 24.0 * gust);
         GRAINS.move(dt, wx * 15.0 * gust, -1.2, wz * 15.0 * gust);
         DUST.move(dt, 0.10, 0.12, 0.06);
+        EMBERS.move(dt, 0.35, 0.55, 0.18);
+        ASHES.move(dt, 0.25, -0.30, 0.12);
     }
 
     private static boolean ready() {
@@ -285,7 +310,11 @@ public final class Effects {
                 sprite = load("sprite");
                 portal = load("portal");
                 screen = load("screen");
+                lava = load("lava");
+                lavaSurface = load("lava_surface");
                 vao = glGenVertexArrays();
+                lavaVao = glGenVertexArrays();
+                lavaRows = glGenBuffers();
                 columns = Tex.create2D(GL_RG32F, MAP, MAP, false);
             } catch (RuntimeException e) {
                 TraceFX.LOG.error("The weather and portal effects could not be used, the game draws its own", e);
@@ -341,14 +370,94 @@ public final class Effects {
         }
     }
 
-    /** With the shaders off, portals are drawn before water and glass, which then lie over them as usual. */
-    static void solidDone() {
-        if (IrisCompat.packInUse() || !on("FX_NETHER_PORTAL") || Portals.nether.isEmpty() || !ready()) {
+    /**
+     * Before water and glass, which then lie over these as usual. With the shaders on, only the lava comes here, and gets
+     * the fog and the rest of the look of the world.
+     */
+    static void solidDone(boolean trace) {
+        if (IrisCompat.packInUse()) {
+            return;
+        }
+        boolean portals = !trace && on("FX_NETHER_PORTAL") && !Portals.nether.isEmpty();
+        boolean surface = on("FX_LAVA_SURFACE");
+        if (!portals && !surface || !ready()) {
             return;
         }
         open(true);
-        netherPortals(0, 1.0f);
+        if (surface) {
+            lavaSurface();
+        }
+        if (portals) {
+            netherPortals(0, 1.0f);
+        }
         STATE.restore();
+    }
+
+    private static void lavaSurface() {
+        glBindVertexArray(lavaVao);
+        if (Lava.changed) {
+            Lava.changed = false;
+            int[] rows = Lava.rows();
+            lavaCount = rows.length / 4;
+            int before = glGetInteger(GL_ARRAY_BUFFER_BINDING);
+            glBindBuffer(GL_ARRAY_BUFFER, lavaRows);
+            glBufferData(GL_ARRAY_BUFFER, rows, GL_DYNAMIC_DRAW);
+            glEnableVertexAttribArray(0);
+            glVertexAttribIPointer(0, 4, GL_INT, 0, 0L);
+            glVertexAttribDivisor(0, 1);
+            glBindBuffer(GL_ARRAY_BUFFER, before);
+        }
+        if (lavaCount > 0) {
+            use(lavaSurface, 0);
+            // Trace and shader packs have fog of their own.
+            boolean fog = !Pipeline.drawing() && !IrisCompat.packInUse();
+            lavaSurface.set("fog", fog ? RenderSystem.getShaderFogStart() : 1.0e6f, fog ? RenderSystem.getShaderFogEnd() : 2.0e6f);
+            glDisable(GL_CULL_FACE);
+            quads(lavaCount);
+        }
+        glBindVertexArray(vao);
+    }
+
+    private static void lavaParticles(ClientLevel world, int worldDepth) {
+        blend(false);
+        if (world.dimension() == Level.NETHER) {
+            float amount = Options.number("FX_LAVA_PARTICLES_AMOUNT") * (0.25f + 0.75f * lavaShare);
+            use(sprite, worldDepth);
+            sprite(SPRITE_ASH, 1.0f, 1.0f);
+            ASHES.apply(sprite);
+            quads((int) (1100 * amount));
+            sprite(SPRITE_EMBER, 1.0f, 1.0f);
+            EMBERS.apply(sprite);
+            quads((int) (1300 * amount));
+        }
+        if (Lava.LIST.isEmpty()) {
+            return;
+        }
+        use(lava, worldDepth);
+        Vector3f right = view.positiveX(new Vector3f());
+        Vector3f up = view.positiveY(new Vector3f());
+        lava.set("right", right.x, right.y, right.z);
+        lava.set("up", up.x, up.y, up.z);
+        for (Lava.Bubble bubble : Lava.LIST) {
+            float age = (float) (time - bubble.start());
+            lava.set("anchor", (float) (bubble.x() - camera.x), (float) (bubble.y() - camera.y), (float) (bubble.z() - camera.z));
+            lava.set("size", bubble.size());
+            lava.set("life", Math.max(bubble.life(), 0.01f));
+            lava.set("seed", bubble.seed());
+            if (age < bubble.life()) {
+                lava.set("kind", 0);
+                lava.set("age", age);
+                quads(1);
+            } else {
+                lava.set("age", age - bubble.life());
+                lava.set("kind", 1);
+                quads(1);
+                if (bubble.size() > 0.0f) {
+                    lava.set("kind", 2);
+                    quads(bubble.size() > 0.35f ? 9 : 4);
+                }
+            }
+        }
     }
 
     /**
@@ -364,7 +473,9 @@ public final class Effects {
         boolean weather = surface(world) && world.getRainLevel(partial) > 0.0f && mapCenter != null && !eyeInFluid;
         boolean dust = world.dimension() == Level.END && on("FX_END_DUST") && !eyeInFluid;
         boolean sparks = !Portals.nether.isEmpty() || !Portals.end.isEmpty() || !Portals.BURSTS.isEmpty();
-        if (!weather && !dust && !sparks) {
+        boolean hot = on("FX_LAVA_PARTICLES") && !eyeInFluid && (world.dimension() == Level.NETHER || !Lava.LIST.isEmpty());
+        boolean pack = IrisCompat.packInUse();
+        if (!weather && !dust && !sparks && !hot && !pack) {
             return;
         }
         open(true);
@@ -375,7 +486,9 @@ public final class Effects {
             glBindTexture(GL_TEXTURE_2D, columns.id);
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, MAP, MAP, GL_RG, GL_FLOAT, columnData);
         }
-        boolean pack = IrisCompat.packInUse();
+        if (pack && on("FX_LAVA_SURFACE")) {
+            lavaSurface();
+        }
         if (on("FX_NETHER_PORTAL") && !Portals.nether.isEmpty()) {
             if (worldDepth != 0 || pack) {
                 // A shader pack keeps its own portal below, so ours covers more of it.
@@ -387,6 +500,9 @@ public final class Effects {
             endPortals(worldDepth);
         }
         bursts(worldDepth);
+        if (hot) {
+            lavaParticles(world, worldDepth);
+        }
         if (weather) {
             if (worldDepth == 0) {
                 veil(world);

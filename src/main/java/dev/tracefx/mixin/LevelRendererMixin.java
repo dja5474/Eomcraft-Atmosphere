@@ -1,14 +1,18 @@
 package dev.tracefx.mixin;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.tracefx.Effects;
 import dev.tracefx.Pipeline;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
@@ -54,6 +58,13 @@ abstract class LevelRendererMixin {
     @Inject(method = "renderSnowAndRain", at = @At("RETURN"))
     private void tracefx$weatherDone(LightTexture light, float partial, double x, double y, double z, CallbackInfo ci) {
         Pipeline.weather(false);
+    }
+
+    /** Our rain brings splashes of its own. The smoke of drops on lava and fires stays. */
+    @WrapWithCondition(method = "tickRain", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientLevel;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
+    private boolean tracefx$splash(ClientLevel level, ParticleOptions particle, double x, double y, double z, double dx, double dy, double dz) {
+        return particle != ParticleTypes.RAIN || !Effects.replacesWeather();
     }
 
     @Inject(method = "blockChanged", at = @At("HEAD"))

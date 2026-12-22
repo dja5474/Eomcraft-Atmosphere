@@ -62,50 +62,87 @@ vec3 EndStars(vec3 dir, float cells, float share, float size) {
     return color * twinkle * (1.0 - 0.28 * float(far));
 }
 
-vec3 EndSky(vec3 dir) {
-    const float SHADOW = 0.105;
-    vec3 hole = normalize(HOLE);
-    float along = dot(dir, hole);
-    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), hole));
-    vec3 up = cross(hole, right);
-    // The disc is seen from slightly above and leans to one side.
-    float lean = 0.24;
-    vec2 q = vec2(dot(dir, right), dot(dir, up)) / max(along, 0.05);
-    q = mat2(cos(lean), -sin(lean), sin(lean), cos(lean)) * q;
-    float r = length(q);
-    bool front = along > 0.0;
-    vec3 look = dir;
-    if (front && r < 1.2) {
-        // Light passes the hole on a curve, so the sky behind it moves outwards.
-        float bend = 0.85 * SHADOW * SHADOW / max(r, SHADOW * 0.8);
-        look = normalize(dir - normalize(dir - hole * along + 1.0e-5) * bend);
+/** The gas around the hole, seen from one side or the other. xyz: color, w: how much it covers. */
+vec4 HoleDisc(vec3 at, vec3 view, float radius) {
+    float edge = smoothstep(1.9, 2.7, radius) * (1.0 - smoothstep(4.5, 9.5, radius));
+    if (edge <= 0.0) {
+        return vec4(0.0);
     }
-    vec3 color = EndNebula(look);
-    color += EndStars(look, 34.0, 0.16, 0.028) + 0.55 * EndStars(look, 90.0, 0.10, 0.06);
-    color *= mix(0.35, 1.0, smoothstep(-0.5, 0.05, dir.y));
-    if (!front || r > 1.2) {
-        return color;
+    // The inner parts run ahead. Two layers that take turns keep the streaks from winding up.
+    float angle = atan(at.z, at.x);
+    float streaks = 0.0;
+    for (int i = 0; i < 2; i++) {
+        float turn = fract(time / 40.0 + 0.5 * float(i));
+        float spin = angle + turn * 40.0 * 0.9 / (radius * sqrt(radius));
+        streaks += (1.0 - abs(turn * 2.0 - 1.0)) * SkyNoise(vec3(radius * 3.2 + 13.0 * float(i), cos(spin) * 1.8, sin(spin) * 1.8));
     }
+    // Gold where it passes in front of the hole, white and pink where its light comes around the hole.
+    float near = smoothstep(-0.15, 0.55, -dot(at, view) / radius);
+    vec3 pale = mix(vec3(1.00, 0.98, 1.00), vec3(1.00, 0.58, 0.96), smoothstep(3.6, 7.5, radius));
+    vec3 gold = mix(vec3(1.00, 0.84, 0.56), vec3(0.98, 0.52, 0.80), smoothstep(4.0, 7.5, radius));
+    return vec4(mix(pale, gold, near) * (0.70 + 0.42 * streaks), edge * mix(0.95, 0.80 + 0.2 * streaks, near));
+}
 
-    float glow = exp(-max(r - SHADOW, 0.0) * 7.0);
-    color += vec3(0.62, 0.30, 0.78) * glow * 0.75;
-    // The far half of the disc is bent into a ring around the shadow.
-    float spin = time * 0.05;
-    float angle = atan(q.y, q.x);
-    float ring = smoothstep(SHADOW, SHADOW * 1.04, r) * (1.0 - smoothstep(SHADOW * 1.35, SHADOW * 2.15, r));
-    float bands = 0.72 + 0.28 * SkyNoise(vec3(r * 95.0, cos(angle + spin) * 1.6, sin(angle + spin) * 1.6));
-    vec3 hot = mix(vec3(1.00, 0.97, 0.98), vec3(1.00, 0.62, 0.95), smoothstep(SHADOW * 1.15, SHADOW * 2.0, r));
-    color = mix(color, hot * bands * 1.05, ring * 0.95);
-    if (r < SHADOW) {
-        color = vec3(0.004, 0.002, 0.010);
+vec3 EndSky(vec3 dir) {
+    // Everything around the hole is measured in its radius. Seen from here, its shadow is 2.6 wide.
+    const float AWAY = 20.0;
+    const float REACH = 12.0;
+    vec3 hole = normalize(HOLE);
+    float along = dot(dir, hole) * AWAY;
+    vec3 closest = dir * along - hole * AWAY;
+    float miss = length(closest);
+    float dim = mix(0.35, 1.0, smoothstep(-0.5, 0.05, dir.y));
+    vec3 look = dir;
+    vec4 disc = vec4(0.0);
+    bool swallowed = false;
+    if (along > 0.0 && miss < REACH) {
+        // Follows the light back past the hole, which bends its way.
+        vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), hole));
+        vec3 up = cross(hole, right);
+        vec3 top = normalize(up + 0.24 * right - 0.24 * hole);
+        vec3 side = normalize(cross(top, hole));
+        vec3 depth = cross(side, top);
+        vec3 at = closest - dir * sqrt(REACH * REACH - miss * miss);
+        vec3 way = dir;
+        vec3 turning = cross(at, way);
+        float bend = 1.5 * dot(turning, turning);
+        float height = dot(at, top);
+        for (int i = 0; i < 72; i++) {
+            float r = length(at);
+            if (r < 1.02) {
+                swallowed = true;
+                break;
+            }
+            if (r > REACH + 0.5 || disc.a > 0.97) {
+                break;
+            }
+            float pace = clamp(0.16 * (r - 0.6), 0.05, 1.1);
+            // Half of the turn before the step and half after it.
+            way -= at * (bend / (r * r * r * r * r)) * pace * 0.5;
+            vec3 next = at + way * pace;
+            float r2 = length(next);
+            way -= next * (bend / (r2 * r2 * r2 * r2 * r2)) * pace * 0.5;
+            float height2 = dot(next, top);
+            if (height * height2 < 0.0) {
+                vec3 hit = mix(at, next, height / (height - height2));
+                vec4 gas = HoleDisc(vec3(dot(hit, side), 0.0, dot(hit, depth)), vec3(0.0, 0.0, dot(hole, depth)), length(hit));
+                disc += vec4(gas.rgb * gas.a, gas.a) * (1.0 - disc.a);
+            }
+            at = next;
+            height = height2;
+        }
+        look = normalize(mix(normalize(way), dir, smoothstep(0.55, 0.98, miss / REACH)));
     }
-    // The near half crosses in front of it, thin and wide.
-    vec2 flat2 = vec2(q.x, q.y / 0.17 + 0.26);
-    float span = length(flat2);
-    float disc = smoothstep(SHADOW * 1.15, SHADOW * 1.5, span) * (1.0 - smoothstep(SHADOW * 2.2, SHADOW * 4.6, span));
-    disc *= q.y < 0.0 || r > SHADOW * 1.02 ? 1.0 : 0.0;
-    float swirl = 0.65 + 0.35 * SkyNoise(vec3(span * 60.0, atan(flat2.y, flat2.x) * 2.0 + spin * 3.0, 4.0));
-    vec3 warm = mix(vec3(1.00, 0.86, 0.62), vec3(0.98, 0.50, 0.95), smoothstep(SHADOW * 1.6, SHADOW * 3.6, span));
-    color = mix(color, warm * swirl, disc * 0.85);
-    return color;
+    vec3 color = vec3(0.004, 0.002, 0.010);
+    if (!swallowed) {
+        color = EndNebula(look);
+        color += EndStars(look, 34.0, 0.16, 0.028) + 0.55 * EndStars(look, 90.0, 0.10, 0.06);
+        color *= dim;
+        if (along > 0.0) {
+            // This close, the whole sky is squeezed into a thin ring. A smooth glow is calmer than its flicker.
+            color = mix(vec3(0.95, 0.72, 0.95), color, smoothstep(2.7, 4.4, miss));
+            color += vec3(0.62, 0.30, 0.78) * exp(-max(miss - 2.6, 0.0) * 0.36) * 0.70;
+        }
+    }
+    return color * (1.0 - disc.a) + disc.rgb;
 }

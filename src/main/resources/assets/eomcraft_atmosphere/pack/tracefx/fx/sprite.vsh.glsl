@@ -9,6 +9,8 @@ const int SPLASH = 3;
 const int END_SPARKS = 4;
 const int NETHER_SPARKS = 5;
 const int BURST = 6;
+const int EMBER = 7;
+const int ASH = 8;
 
 uniform int mode;
 uniform vec3 box;
@@ -43,6 +45,8 @@ void main() {
     float size = 0.1;
     float alpha = 1.0;
     float turn = 0.0;
+    vec3 sideways = right;
+    vec3 upwards = up;
     tint = vec4(1.0);
     shape = 0;
 
@@ -75,6 +79,28 @@ void main() {
             }
         }
         alpha *= (1.0 - smoothstep(0.7, 1.0, reach)) * smoothstep(0.4, 1.6, length(rel));
+    } else if (mode == EMBER || mode == ASH) {
+        rel = mod(r * box - origin + box * 0.5, box) - box * 0.5;
+        rel += 0.6 * sin(time * (0.3 + 0.6 * r2) + r2.zxy * TAU);
+        float reach = length(rel / (box * 0.5));
+        alpha = (1.0 - smoothstep(0.7, 1.0, reach)) * smoothstep(0.5, 2.0, length(rel));
+        // They tumble like bits of paper.
+        vec3 spin = r2 * TAU + time * (0.4 + 1.2 * r.zxy);
+        sideways = normalize(vec3(cos(spin.x), 0.6 * sin(spin.y), sin(spin.x)));
+        upwards = normalize(cross(sideways, vec3(sin(spin.z), 0.8, cos(spin.z))));
+        if (mode == EMBER) {
+            bool pink = r2.x > 0.86;
+            float flicker = 0.7 + 0.3 * sin(time * (2.0 + 5.0 * r2.y) + r2.z * TAU);
+            size = mix(0.05, 0.17, r2.z * r2.z);
+            tint.rgb = pink ? vec3(0.86, 0.40, 0.32) : mix(vec3(1.00, 0.76, 0.32), vec3(1.00, 0.88, 0.55), r2.y);
+            alpha *= pink ? 0.7 : flicker;
+            shape = r2.y < 0.6 ? 6 : 7;
+        } else {
+            size = r2.z < 0.5 ? 0.025 : mix(0.07, 0.18, r2.x * r2.x);
+            tint.rgb = mix(vec3(0.34, 0.25, 0.24), vec3(0.46, 0.42, 0.40), r2.y);
+            alpha *= 0.75;
+            shape = r2.z < 0.5 ? 0 : 8;
+        }
     } else if (mode == SPLASH) {
         // Five bits fly up from every place where a drop lands.
         int drop = gl_InstanceID / 5;
@@ -144,5 +170,5 @@ void main() {
     if (shape == 10) {
         size *= 1.8;
     }
-    gl_Position = viewProj * vec4(rel + (right * spun.x + up * spun.y) * size, 1.0);
+    gl_Position = viewProj * vec4(rel + (sideways * spun.x + upwards * spun.y) * size, 1.0);
 }
