@@ -1,6 +1,8 @@
-TraceFX is an unofficial port of the Trace shaderpack 2.3.2, Copyright (C) 2026 Exers, Mozilla Public License 2.0, to a NeoForge mod. It is not made or endorsed by the author of Trace.
+Eomcraft Atmosphere (first released as TraceFX) is an unofficial port of the Trace shaderpack 2.3.2, Copyright (C) 2026 Exers, Mozilla Public License 2.0, to a NeoForge mod. It is not made or endorsed by the author of Trace.
 
-The shader files under assets/tracefx/pack come from Trace. The folders lib, program and textures and block.properties, item.properties, shaders.properties and lang/en_us.lang are Trace's own, without the parts for bounce light and colored block light. The folder tracefx, lang/ko_kr.lang and the Java code were written for this mod and are under the same license.
+The shader files under assets/eomcraft_atmosphere/pack come from Trace. The folders lib, program and textures and block.properties, item.properties, shaders.properties and lang/en_us.lang are Trace's own, without the parts for bounce light and colored block light. The folder tracefx, lang/ko_kr.lang and the Java code were written for this mod and are under the same license.
+
+The weather, portal and End effects (tracefx/fx, Effects.java, Portals.java) were written for this mod. The mod Let There Be Atmosphere was the model for which effects there are and how they look. None of its code, shaders or textures are used, and its author has no part in this mod.
 
 What follows are the acknowledgements of Trace itself. The parts about bounce light and colored block light do not apply to this mod.
 

@@ -1,17 +1,23 @@
-# TraceFX 1.0.0 (NeoForge 1.21.1)
+# Eomcraft Atmosphere 0.1 (NeoForge 1.21.1)
 
-셰이더팩 **Trace 2.3.2**(제작: Exers)를 Iris 없이 쓰는 비공식 NeoForge 모드 포트입니다.
+셰이더팩 **Trace 2.3.2**(제작: Exers)를 Iris 없이 쓰는 모드로 옮기고, 날씨와 포탈, 엔드 효과를 더한 비공식 모드입니다. 예전 이름은 TraceFX입니다.
 
-**필요한 것:** 마인크래프트 1.21.1, NeoForge 21.1.x, OpenGL 4.3 이상 (macOS 불가)
+**필요한 것:** 마인크래프트 1.21.1, NeoForge 21.1.x, OpenGL 4.3 이상 (macOS에서는 Trace 셰이더 불가)
 
-**설치:** 아래 `tracefx-neoforge-1.21.1-1.0.0.jar`를 `mods` 폴더에 넣고 Iris는 빼 주세요. Sodium은 있어도 없어도 됩니다 (0.6.13, 0.8.15에서 시험).
+**설치:** `eomcraft-atmosphere-neoforge-1.21.1-0.1.jar`를 `mods` 폴더에 넣습니다. 예전 `tracefx-neoforge-1.21.1-1.0.0.jar`는 지워 주세요. 예전 설정은 이어받습니다.
 
 **조작:** K 셰이더 켜기/끄기, O 설정
 
-**뺀 기능:** 색 있는 블록 조명, 반사광(Bounce Light)
+**0.1에서 바뀐 것**
+- 비와 눈이 구름에 가려지던 문제를 고쳤습니다.
+- 커스텀 비, 블리자드, 모래폭풍, 네더 포탈, 엔드 하늘, 엔드 먼지, 포탈 광채, 엔드 포탈 빛기둥을 추가했습니다.
+- Iris와 함께 쓸 수 있습니다. Iris 셰이더팩을 켜면 Trace 셰이더는 쉬고 날씨와 포탈 효과만 그려집니다.
 
 **알려진 제한**
 - 실제 그래픽카드에서의 성능과 드라이버 호환성은 아직 확인하지 못했습니다. 느리면 "감자" 프로필을 써 보세요.
-- Iris, Oculus, Embeddium과 함께 쓸 수 없고, Distant Horizons와 Voxy의 먼 지형에는 효과가 적용되지 않습니다.
+- Iris는 1.8.12(Sodium 0.6.13)와 Trace 셰이더팩으로만 시험했습니다. 셰이더팩을 쓰는 동안 엔드 하늘은 그 팩의 것이 나옵니다.
+- Embeddium과 함께 쓰면 Trace 셰이더가 꺼집니다. Distant Horizons와 Voxy의 먼 지형에는 효과가 적용되지 않습니다.
 
-라이선스: MPL-2.0. Trace: Copyright (C) 2026 Exers. 소스는 이 저장소의 `main` 브랜치에 있습니다 (커밋 7790d6e).
+**뺀 기능:** 색 있는 블록 조명, 반사광(Bounce Light)
+
+라이선스: MPL-2.0. Trace: Copyright (C) 2026 Exers. 소스는 이 저장소의 `main` 브랜치에 있습니다 (커밋 4d2dbbc).
