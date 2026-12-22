@@ -8,7 +8,7 @@
     "ClientLevelMixin", "EntityRenderDispatcherMixin", "FogRendererMixin", "GameRendererMixin", "GlStateManagerMixin", "GuiMixin", "ScreenEffectRendererMixin",
     "ItemRendererMixin", "LevelRendererAccess", "LevelRendererMixin", "LightTextureAccess", "MinecraftMixin", "NetherPortalBlockMixin",
     "OptionsMixin", "RenderStateShardMixin", "RenderSystemMixin", "ShaderInstanceMixin",
-    "SodiumChunkRendererMixin", "SodiumShaderLoaderMixin"
+    "SodiumChunkRendererMixin", "SodiumShaderLoaderMixin", "VeilFirstPersonMixin"
   ],
   "injectors": {"defaultRequire": 1}
 }

@@ -140,8 +140,9 @@ public final class ShaderSource {
                     + m.group(3) + " " + m.group(4) + ";";
         }
         if (line.startsWith("const float stormAmount = 0.0;")) {
-            // The name is taken by the uniform block.
-            return "#define stormAmount 0.0";
+            // The name is taken by the uniform block, where it is 0 without a sky. A macro of that name would do as well,
+            // but Veil moves macros to the top of Sodium's shaders, and there it breaks the block.
+            return "";
         }
         if (line.startsWith("in vec2 mc_Entity;") || line.startsWith("in vec4 at_midBlock;")) {
             return "";

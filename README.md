@@ -1,13 +1,13 @@
 # Eomcraft Atmosphere
 
-셰이더팩 **Trace 2.3.2**(제작: Exers)를 Iris 없이 쓰는 모드로 옮기고, 날씨와 포탈, 엔드 효과를 더한 비공식 모드입니다. 버전 0.1.1
+셰이더팩 **Trace 2.3.2**(제작: Exers)를 Iris 없이 쓰는 모드로 옮기고, 날씨와 포탈, 엔드 효과를 더한 비공식 모드입니다. 버전 0.1.2
 
 - 마인크래프트 1.21.1, NeoForge 21.1.x, 클라이언트 전용 (서버에는 필요 없음)
 - OpenGL 4.3 이상 그래픽 드라이버 (Windows/Linux. macOS는 4.1까지라 Trace 셰이더 불가)
 
 ### 설치와 조작
 
-`eomcraft-atmosphere-neoforge-1.21.1-0.1.1.jar`를 `mods` 폴더에 넣습니다. 예전 jar(`tracefx-…-1.0.0.jar`, `eomcraft-atmosphere-…-0.1.jar`)는 **지워야 합니다.**
+`eomcraft-atmosphere-neoforge-1.21.1-0.1.2.jar`를 `mods` 폴더에 넣습니다. 예전 jar(`tracefx-…-1.0.0.jar`, `eomcraft-atmosphere-…-0.1.jar`, `…-0.1.1.jar`)는 **지워야 합니다.**
 
 | 키 | 기능 |
 | --- | --- |
@@ -32,6 +32,7 @@
 ### Iris와 함께 쓰기
 
 - Iris 셰이더팩을 켜면 이 모드의 Trace 셰이더는 쉬고, 날씨와 포탈 효과는 팩 화면 위에 그려집니다.
+- Sable 2.0.7(안에 든 Veil 4.6.0)과 함께 쓸 수 있습니다. 움직이는 구조물은 Trace로 그려지지만, 땅에 그림자를 드리우지는 않습니다.
 - Iris 셰이더팩을 끄면 Trace 셰이더가 다시 켜집니다.
 - 셰이더팩을 쓰는 동안 엔드 하늘은 그 팩의 것이 나옵니다.
 
