@@ -1,0 +1,27 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MPL-2.0"
+
+[[mods]]
+modId = "tracefx"
+version = "${version}"
+displayName = "TraceFX"
+authors = "Unofficial port. Trace shaders by Exers"
+description = '''The Trace shaders as a mod of their own, without Iris. Colored block light and bounce light are left out.'''
+
+[[mixins]]
+config = "tracefx.mixins.json"
+
+[[dependencies.tracefx]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,21.2)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.tracefx]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "CLIENT"

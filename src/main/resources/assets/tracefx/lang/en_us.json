@@ -1,0 +1,18 @@
+{
+  "tracefx.settings": "TraceFX Shaders",
+  "tracefx.enabled": "Shaders",
+  "tracefx.profile": "Profile",
+  "tracefx.custom": "Custom",
+  "tracefx.reset": "Reset",
+  "tracefx.apply": "Apply",
+  "tracefx.on": "Shaders on",
+  "tracefx.off": "Shaders off",
+  "tracefx.failed": "TraceFX could not start and shows the normal picture. The game log has the details.",
+  "tracefx.problem.driver": "TraceFX needs a graphics driver with OpenGL 4.3 or newer, the shaders stay off.",
+  "tracefx.problem.iris": "TraceFX works without Iris and not together with it. Remove Iris to use TraceFX.",
+  "tracefx.problem.embeddium": "TraceFX does not support Embeddium. Use Sodium instead, or neither.",
+  "tracefx.problem.mac": "macOS only has OpenGL 4.1, TraceFX needs 4.3. The shaders stay off.",
+  "key.tracefx.toggle": "Turn Shaders On/Off",
+  "key.tracefx.settings": "Shader Settings",
+  "key.categories.tracefx": "TraceFX"
+}

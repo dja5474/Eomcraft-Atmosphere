@@ -1,0 +1,41 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+version = mod_version
+group = 'dev.tracefx'
+base { archivesName = "tracefx-neoforge-${minecraft_version}" }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories {
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+}
+neoForge {
+    version = neo_version
+    runs {
+        client {
+            client()
+            gameDirectory = file('run')
+            systemProperty 'tracefx.autotest', System.getProperty('autotest', '')
+            if (System.getProperty('dump')) systemProperty 'tracefx.dump', 'true'
+        }
+    }
+    mods { tracefx { sourceSet sourceSets.main } }
+}
+dependencies {
+    if (System.getProperty('sodium')) runtimeOnly "maven.modrinth:sodium:${System.getProperty('sodium')}"
+}
+processResources {
+    inputs.property 'version', mod_version
+    filesMatching('META-INF/neoforge.mods.toml') { expand version: mod_version }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// Development only: writes the command line of the client, so that tests can start several at once.
+tasks.register('writeLaunch') {
+    dependsOn 'prepareClientRun', 'classes'
+    doLast {
+        def run = tasks.named('runClient').get()
+        new File(buildDir, 'launch.txt').text = '-cp\n"' + sourceSets.main.runtimeClasspath.asPath + '"\n' + run.jvmArgumentProviders.collectMany { it.asArguments() }.join('\n')
+    }
+}
+jar { from('LICENSE', 'THIRD-PARTY-LICENSES.txt', 'CREDITS.txt') }

@@ -1,0 +1,199 @@
+package dev.tracefx;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.network.chat.Component;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.fml.loading.LoadingModList;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+@Mod(value = TraceFX.ID, dist = Dist.CLIENT)
+public final class TraceFX {
+    public static final String ID = "tracefx";
+    public static final Logger LOG = LoggerFactory.getLogger("TraceFX");
+    public static final boolean SODIUM = loaded("sodium");
+    private static final boolean DUMP = Boolean.getBoolean("tracefx.dump");
+    private static final String TEST = System.getProperty("tracefx.autotest", "");
+    private static final KeyMapping TOGGLE = new KeyMapping("key.tracefx.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.tracefx");
+    private static final KeyMapping SETTINGS = new KeyMapping("key.tracefx.settings", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, "key.categories.tracefx");
+    private static int errors;
+    private static String problem;
+    private static boolean checked;
+
+    public TraceFX(IEventBus bus, ModContainer container) {
+        Options.load();
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new OptionsScreen(parent));
+        bus.addListener((RegisterKeyMappingsEvent event) -> {
+            event.register(TOGGLE);
+            event.register(SETTINGS);
+        });
+        bus.addListener((ModelEvent.BakingCompleted event) -> BlockIds.markDirty());
+        bus.addListener((TextureAtlasStitchedEvent event) -> {
+            if (event.getAtlas().location().equals(TextureAtlas.LOCATION_BLOCKS)) {
+                BlockIds.markDirty();
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> BlockIds.markDirty());
+        NeoForge.EVENT_BUS.addListener(TraceFX::stage);
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> tick(Minecraft.getInstance()));
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn event) -> {
+            if (Options.enabled() && problem() != null) {
+                event.getPlayer().sendSystemMessage(Component.translatable(problem()).withStyle(ChatFormatting.YELLOW));
+            }
+        });
+        if (testing()) {
+            NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> AutoTest.tick(TEST));
+        }
+    }
+
+    private static void stage(RenderLevelStageEvent event) {
+        RenderLevelStageEvent.Stage stage = event.getStage();
+        if (!Pipeline.drawing()) {
+            return;
+        }
+        if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            Pipeline.setPhase(Phase.WORLD);
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            Pipeline.setPhase(Phase.BLOCK_ENTITIES);
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            Pipeline.solidDone();
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            Pipeline.setPhase(Phase.WEATHER);
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            Pipeline.endLevel();
+        }
+    }
+
+    private static void tick(Minecraft mc) {
+        while (TOGGLE.consumeClick()) {
+            setEnabled(!Options.enabled());
+            if (mc.player != null) {
+                String text = Options.enabled() ? problem() == null ? "tracefx.on" : problem() : "tracefx.off";
+                mc.player.displayClientMessage(Component.translatable(text), true);
+            }
+        }
+        while (SETTINGS.consumeClick()) {
+            mc.setScreen(new OptionsScreen(null));
+        }
+    }
+
+    public static void setEnabled(boolean enabled) {
+        Options.setEnabled(enabled);
+        Options.save();
+        reload();
+    }
+
+    /** After anything about the shaders changed. The sides of blocks are shaded differently, so chunks are built anew. */
+    public static void reload() {
+        Pipeline.retry();
+        Minecraft mc = Minecraft.getInstance();
+        if (!Options.enabled()) {
+            Pipeline.free();
+        }
+        if (mc.level != null) {
+            mc.levelRenderer.allChanged();
+        }
+    }
+
+    private static boolean loaded(String mod) {
+        return LoadingModList.get().getModFileById(mod) != null;
+    }
+
+    /** What keeps the shaders from running at all, as a key of the language file, or null. */
+    public static String problem() {
+        if (!checked) {
+            if (loaded("iris") || loaded("oculus")) {
+                problem = "tracefx.problem.iris";
+            } else if (loaded("embeddium") || loaded("rubidium")) {
+                problem = "tracefx.problem.embeddium";
+            } else if (Minecraft.ON_OSX) {
+                problem = "tracefx.problem.mac";
+            } else {
+                try {
+                    problem = Pipeline.driverProblem();
+                } catch (IllegalStateException e) {
+                    // No graphics context on this thread. Ask again later.
+                    return null;
+                }
+            }
+            checked = true;
+            if (problem != null) {
+                LOG.warn("The shaders stay off: {}", problem);
+            }
+        }
+        return problem;
+    }
+
+    /** While looking for mistakes in the shaders, all of them are collected instead of stopping at the first. */
+    public static boolean collect(Exception e) {
+        if (DUMP) {
+            errors++;
+            LOG.error("SHADERERROR {}", e.getMessage());
+        }
+        return DUMP;
+    }
+
+    /** Lists what a shader reads from outside the shared block, to notice values that nobody sets. */
+    public static void check(String name, int program) {
+        if (!DUMP) {
+            return;
+        }
+        StringBuilder out = new StringBuilder();
+        int count = org.lwjgl.opengl.GL20C.glGetProgrami(program, org.lwjgl.opengl.GL20C.GL_ACTIVE_UNIFORMS);
+        for (int i = 0; i < count; i++) {
+            java.nio.IntBuffer stackSize = org.lwjgl.BufferUtils.createIntBuffer(1);
+            java.nio.IntBuffer stackType = org.lwjgl.BufferUtils.createIntBuffer(1);
+            String uniform = org.lwjgl.opengl.GL20C.glGetActiveUniform(program, i, stackSize, stackType);
+            int location = org.lwjgl.opengl.GL20C.glGetUniformLocation(program, uniform);
+            if (location >= 0 && !Units.TEXTURES.containsKey(uniform) && !Units.IMAGES.containsKey(uniform)) {
+                out.append(' ').append(uniform);
+            }
+        }
+        LOG.info("UNIFORMS {}:{}", name, out);
+    }
+
+    static void failCollected() {
+        if (errors > 0) {
+            int count = errors;
+            errors = 0;
+            throw new IllegalStateException(count + " shaders have errors");
+        }
+    }
+
+    static boolean testing() {
+        return !TEST.isEmpty();
+    }
+
+    /** With -Dtracefx.dump=true every finished shader is written to the game folder, to look up lines from error messages. */
+    public static void dump(String name, String source) {
+        if (DUMP) {
+            try {
+                Path folder = Files.createDirectories(FMLPaths.GAMEDIR.get().resolve("tracefx-shaders"));
+                Files.writeString(folder.resolve(name), source);
+            } catch (IOException e) {
+                LOG.warn("Could not write {}", name, e);
+            }
+        }
+    }
+}

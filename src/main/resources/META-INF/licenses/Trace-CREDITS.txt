@@ -1,0 +1,28 @@
+Acknowledgements
+
+The bloom pyramid (the five tile dual filter downsample and upsample with the Karis firefly average) is a port from Glimmer by jbritain, used under the MIT license. The full license text is kept in THIRD-PARTY-LICENSES.txt.
+https://github.com/jbritain/glimmer
+
+The PBR Neutral tonemap (lib/post/kit_tonemap.glsl) is the Khronos PBR Neutral tone mapper by the Khronos Group, used under the Apache 2.0 license. The full license text is kept in THIRD-PARTY-LICENSES.txt.
+https://github.com/KhronosGroup/ToneMapping
+
+The SMAA antialiasing (lib/post/kit_smaa.glsl and the composite13 to 15 passes) is a port from Mellow by TheCMK, used under the Apache 2.0 license. The full license text is kept in THIRD-PARTY-LICENSES.txt. The SMAA area and search lookup textures (textures/smaaArea.png, textures/smaaSearch.png) come from the SMAA reference implementation by Jorge Jimenez, Jose I. Echevarria, Tiago Sousa and Diego Gutierrez, received via Mellow.
+https://codeberg.org/TheCMK/mellow-shader
+
+The TSCMAA antialiasing follows TSCMAA (Temporally Stable Conservative Morphological AA), an Intel code sample by Sungye Kim and others from 2017. Its CMAA part (lib/post/kit_cmaa.glsl and the composite13 to 15 passes) is a port of CMAA2 by Filip Strugar, Copyright (c) 2018 Intel Corporation, used under the Apache 2.0 license. The full license text is kept in THIRD-PARTY-LICENSES.txt. CMAA2 runs as compute passes that scatter their results, and Trace runs it as three fragment passes that gather them.
+https://github.com/GameTechDev/CMAA2
+
+The temporal step of TSCMAA and TSCMAA + SMAA (lib/post/kit_temporal.glsl) takes from the TSCMAA article the idea of blending the last frame only on the edge pixels a morphological AA finds, the depth reprojection, the five tap Catmull Rom history read, the variance clipping in YCoCg and the 0.8 history weight. No TSCMAA code was used. TSCMAA + SMAA lets SMAA find the edges instead of CMAA. The fade by screen motion and the clip box that holds the current color were written for Trace.
+
+The sun shadow system follows the approach of TrueLightFX Lite: one small terrain only shadow map, a single depth tap per fragment and a world grid snap. No TrueLightFX code, assets or license text were copied, and no other pack named in this file contributed source, assets, LUTs, textures or license text to Trace.
+
+The Trace water style (lib/water/water_anime.glsl and the shore line in lib/water/water_resolve.glsl) is adapted from the WaterFloor of stylized-components by Christian Ortiz (Cortiz), used under the MIT license. The full license text is kept in THIRD-PARTY-LICENSES.txt. From it come the Voronoi F1 minus smooth F1 cel pattern with its animated cell points, smooth minimum and noise distortion, the three stop color ramp and its values, the four pointed sparkle shape and the depth intersection line. The split between still water, flowing water and waterfalls, the hard three tone cut, the shore line from the water column depth and the Minecraft palette were written for Trace.
+https://github.com/cortiz2894/stylized-components
+
+The bounce light (lib/rc, program/rc, the voxelization in the shadow pass and the path traced passes in program/deferred) implements "RCPG: Real-Time Product Path Guiding Using Radiance Cascades" by Julius Ikkala, Pekka Jaaskelainen and Markku Makitalo, ACM Transactions on Graphics 2026, https://doi.org/10.1145/3840291, published under the Creative Commons Attribution 4.0 license. The radiance interval bounds, the octahedral probe mapping, the cascade traversal and the fitted edge integral polynomial follow that paper. The code was written for Trace and is not copied from the author's Tauray implementation. As for Minecraft adaptation through Iris here is where it deviated: exact horizon clipping of probe texels instead of vertex clamping, a camera centered window of cascades instead of a scene sized grid, lambertian surfaces only, hit shading that imitates Trace's own lightmap look, small light sources as glowing volumes rays pass through, probe origins kept out of solid blocks so light does not leak through one block walls, a direct irradiance mode next to the path traced one, and a coarse far irradiance cache past the first cascade's reach. The colored block light comes from a flood fill written for Trace, not from the paper, and so do the voxel occlusion and the light haze. The haze takes its idea summing light along the view ray from Yaazarai's Volumetric-HRC (public domain, https://github.com/Yaazarai/Volumetric-HRC). No code from it is used tho.
+
+The story clouds (StoryCloudLayer in lib/atmosphere/atmosphere.glsl) take the look of Spices Up Clouds by Tixul and not_thefirst, used under the MIT license: cloud blocks 2.5 times taller than vanilla ones, drawn in one flat color, with the alpha ramp that fades them out towards the far side. Trace draws the blocks itself in a composite pass instead of reshaping the vanilla cloud mesh. The full license text is kept in THIRD-PARTY-LICENSES.txt. The colors come from Trace's own cloud palette.
+
+The water waves, the water surface normals and the noise texture are built from, the depth fog, the outline system, the sky, the 2D and anime clouds, the volumetric air, the desert dust and every other effect in this pack are Trace's own, made for this pack.
+
+Trace was developed with the assistance of Claude.

@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.tracefx.mixin",
+  "plugin": "dev.tracefx.mixin.Plugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientLevelMixin", "EntityRenderDispatcherMixin", "FogRendererMixin", "GameRendererMixin", "GlStateManagerMixin", "GuiMixin", "ScreenEffectRendererMixin",
+    "ItemRendererMixin", "LevelRendererAccess", "LevelRendererMixin", "LightTextureAccess", "MinecraftMixin",
+    "OptionsMixin", "RenderStateShardMixin", "RenderSystemMixin", "ShaderInstanceMixin",
+    "SodiumChunkRendererMixin", "SodiumShaderLoaderMixin"
+  ],
+  "injectors": {"defaultRequire": 1}
+}
