@@ -1,12 +1,16 @@
-# Eomcraft Atmosphere 0.1.3 (NeoForge 1.21.1)
+# Eomcraft Atmosphere 0.1.4 (NeoForge 1.21.1)
 
 셰이더팩 **Trace 2.3.2**(제작: Exers)를 Iris 없이 쓰는 모드로 옮기고, 날씨와 포탈, 엔드 효과를 더한 비공식 모드입니다. 예전 이름은 TraceFX입니다.
 
-**필요한 것:** 마인크래프트 1.21.1, NeoForge 21.1.x, OpenGL 4.3 이상 (macOS에서는 Trace 셰이더 불가)
+**필요한 것:** 마인크래프트 1.21.1, NeoForge 21.1.x, OpenGL 4.3 이상 (macOS는 4.1, 시험 단계)
 
-**설치:** `eomcraft-atmosphere-neoforge-1.21.1-0.1.3.jar`를 `mods` 폴더에 넣습니다. 예전 jar(`tracefx-…-1.0.0.jar`, `eomcraft-atmosphere-…-0.1.jar`, `…-0.1.1.jar`, `…-0.1.2.jar`)는 지워 주세요. 예전 설정은 이어받습니다.
+**설치:** `eomcraft-atmosphere-neoforge-1.21.1-0.1.4.jar`를 `mods` 폴더에 넣습니다. 예전 jar(`tracefx-…-1.0.0.jar`, `eomcraft-atmosphere-…-0.1.jar`, `…-0.1.1.jar`, `…-0.1.2.jar`, `…-0.1.3.jar`)는 지워 주세요. 예전 설정은 이어받습니다.
 
 **조작:** K 셰이더 켜기/끄기, O 설정, I 성능 측정 화면
+
+**0.1.4에서 바뀐 것**
+- macOS에서도 Trace 셰이더가 켜지게 했습니다. 시험 단계이고, 실제 Mac에서는 아직 확인하지 못했습니다.
+- macOS에서는 해안 거품과 물살, 월드 빛줄기, 생물 군계 티끌, 사막 먼지가 아직 나오지 않습니다.
 
 **0.1.3에서 바뀐 것**
 - 화질은 그대로 두고 프레임마다 하던 불필요한 작업을 줄였습니다.
@@ -34,4 +38,4 @@
 
 **뺀 기능:** 색 있는 블록 조명, 반사광(Bounce Light)
 
-라이선스: MPL-2.0. Trace: Copyright (C) 2026 Exers. 소스는 이 저장소의 `main` 브랜치에 있습니다 (커밋 be3b69c).
+라이선스: MPL-2.0. Trace: Copyright (C) 2026 Exers. 소스는 이 저장소의 `main` 브랜치에 있습니다 (커밋 05967dc).

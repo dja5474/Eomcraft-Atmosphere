@@ -1,1 +1,1 @@
-cfde3d53a231ea1e0d1bac272c40949e32b3462de870fad077f7e952cc4eec85  eomcraft-atmosphere-neoforge-1.21.1-0.1.3.jar
+004be7b73264d2d866e6ba6dc875e7fd77881707bc8267f1dfa335775b92dd37  eomcraft-atmosphere-neoforge-1.21.1-0.1.4.jar
