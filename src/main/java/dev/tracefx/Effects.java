@@ -56,6 +56,8 @@ public final class Effects {
     private static final int SPRITE_ASH = 8;
     private static final double PORTAL_REACH = 48.0;
     private static final GlState STATE = new GlState();
+    /** Trace's own passes are running, which have already saved the state and will put it back. */
+    static boolean inside;
 
     /** Things that move together and repeat in a box around the camera. */
     private static final class Drift {
@@ -174,6 +176,7 @@ public final class Effects {
     public static void blockChanged(BlockPos pos, BlockState before, BlockState after) {
         Portals.changed(pos, before, after, time);
         Lava.blockChanged(pos, before, after);
+        Water.blockChanged(Minecraft.getInstance().level, pos, after);
     }
 
     // ---------------------------------------------------------------- every tick
@@ -281,6 +284,10 @@ public final class Effects {
         dt = lastNanos == 0 || Minecraft.getInstance().isPaused() ? 0.0 : Math.min((now - lastNanos) * 1.0e-9, 0.25);
         lastNanos = now;
         time = (time + dt) % 4096.0;
+        if (TraceFX.FROZEN) {
+            dt = 0.0;
+            time = 100.0;
+        }
 
         ClientLevel world = Minecraft.getInstance().level;
         double thunder = world.getThunderLevel(partial);
@@ -330,13 +337,27 @@ public final class Effects {
     }
 
     private static void open(boolean depth) {
-        STATE.save();
+        if (inside) {
+            Pipeline.STATE.units();
+        } else {
+            STATE.save();
+            STATE.units();
+        }
         glBindVertexArray(vao);
         glEnable(GL_BLEND);
         blend(false);
         if (depth) {
             glEnable(GL_DEPTH_TEST);
             glDepthFunc(GL_LEQUAL);
+        }
+    }
+
+    private static void close() {
+        if (inside) {
+            glDisable(GL_BLEND);
+            glDisable(GL_DEPTH_TEST);
+        } else {
+            STATE.restore();
         }
     }
 
@@ -379,7 +400,7 @@ public final class Effects {
             return;
         }
         boolean portals = !trace && on("FX_NETHER_PORTAL") && !Portals.nether.isEmpty();
-        boolean surface = on("FX_LAVA_SURFACE");
+        boolean surface = on("FX_LAVA_SURFACE") && (Lava.changed || lavaCount > 0);
         if (!portals && !surface || !ready()) {
             return;
         }
@@ -390,7 +411,7 @@ public final class Effects {
         if (portals) {
             netherPortals(0, 1.0f);
         }
-        STATE.restore();
+        close();
     }
 
     private static void lavaSurface() {
@@ -516,7 +537,7 @@ public final class Effects {
             DUST.apply(sprite);
             quads((int) (1400 * Options.number("FX_END_DUST_AMOUNT")));
         }
-        STATE.restore();
+        close();
     }
 
     private static void sprite(int mode, float light, float strength) {
@@ -707,7 +728,7 @@ public final class Effects {
         screen.set("mode", 0);
         screen.set("inverseViewProj", new Matrix4f(viewProj).invert());
         glDrawArrays(GL_TRIANGLES, 0, 3);
-        STATE.restore();
+        close();
         return true;
     }
 
@@ -724,7 +745,7 @@ public final class Effects {
         screen.set("layer", 0);
         glBindTexture(GL_TEXTURE_2D, layer.id);
         glDrawArrays(GL_TRIANGLES, 0, 3);
-        STATE.restore();
+        close();
     }
 
     // ---------------------------------------------------------------- fog, only without Trace, which has its own

@@ -108,6 +108,9 @@ public final class FrameUniforms {
             """.trim().split("\n");
     private static final Map<String, Integer> OFFSETS = new LinkedHashMap<>();
     private static final int SIZE;
+    /** What the graphics card has got. */
+    private static final ByteBuffer UPLOADED;
+    private static boolean known;
     private static final ByteBuffer DATA;
     private static final float[] MATRIX = new float[16];
     private static int buffer;
@@ -133,6 +136,7 @@ public final class FrameUniforms {
         }
         SIZE = (offset + 15) / 16 * 16;
         DATA = MemoryUtil.memCalloc(SIZE);
+        UPLOADED = MemoryUtil.memCalloc(SIZE);
     }
 
     private FrameUniforms() {
@@ -161,6 +165,14 @@ public final class FrameUniforms {
 
     public static void set(String name, float value) {
         DATA.putFloat(at(name), value);
+    }
+
+    static int integer(String name, int part) {
+        return DATA.getInt(at(name) + part * 4);
+    }
+
+    static int integer(String name) {
+        return DATA.getInt(at(name));
     }
 
     public static float get(String name) {
@@ -237,8 +249,18 @@ public final class FrameUniforms {
         return out.toString();
     }
 
+    /** Before the first upload of a frame: whatever the buffer holds, it is filled and bound again. */
+    static void forget() {
+        known = false;
+    }
+
+    /** Nobody relies on the plain uniform buffer binding, everyone binds before use. */
     public static void upload() {
-        int previous = glGetInteger(org.lwjgl.opengl.GL31C.GL_UNIFORM_BUFFER_BINDING);
+        if (known && DATA.equals(UPLOADED)) {
+            return;
+        }
+        known = true;
+        MemoryUtil.memCopy(DATA, UPLOADED);
         if (buffer == 0) {
             buffer = glGenBuffers();
             glBindBuffer(GL_UNIFORM_BUFFER, buffer);
@@ -247,6 +269,6 @@ public final class FrameUniforms {
         glBindBuffer(GL_UNIFORM_BUFFER, buffer);
         glBufferData(GL_UNIFORM_BUFFER, DATA, GL_STREAM_DRAW);
         glBindBufferBase(GL_UNIFORM_BUFFER, BINDING, buffer);
-        glBindBuffer(GL_UNIFORM_BUFFER, previous);
+        glBindBuffer(GL_UNIFORM_BUFFER, 0);
     }
 }

@@ -22,10 +22,13 @@ import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,10 +38,13 @@ public final class TraceFX {
     public static final String ID = "eomcraft_atmosphere";
     public static final Logger LOG = LoggerFactory.getLogger("Eomcraft Atmosphere");
     public static final boolean SODIUM = loaded("sodium");
-    private static final boolean DUMP = Boolean.getBoolean("tracefx.dump");
+    public static final boolean DUMP = Boolean.getBoolean("tracefx.dump");
+    /** Development only: everything that moves by itself stands still, to compare pictures. */
+    static final boolean FROZEN = Boolean.getBoolean("tracefx.freeze");
     private static final String TEST = System.getProperty("tracefx.autotest", "");
     private static final KeyMapping TOGGLE = new KeyMapping("key.eomcraft_atmosphere.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.eomcraft_atmosphere");
     private static final KeyMapping SETTINGS = new KeyMapping("key.eomcraft_atmosphere.settings", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, "key.categories.eomcraft_atmosphere");
+    private static final KeyMapping MEASURE = new KeyMapping("key.eomcraft_atmosphere.measure", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, "key.categories.eomcraft_atmosphere");
     private static int errors;
     private static String problem;
     private static boolean checked;
@@ -49,6 +55,7 @@ public final class TraceFX {
         bus.addListener((RegisterKeyMappingsEvent event) -> {
             event.register(TOGGLE);
             event.register(SETTINGS);
+            event.register(MEASURE);
         });
         bus.addListener((ModelEvent.BakingCompleted event) -> BlockIds.markDirty());
         bus.addListener((TextureAtlasStitchedEvent event) -> {
@@ -59,6 +66,11 @@ public final class TraceFX {
         NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> BlockIds.markDirty());
         NeoForge.EVENT_BUS.addListener(TraceFX::stage);
         NeoForge.EVENT_BUS.addListener(TraceFX::fog);
+        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre event) -> Measure.begin());
+        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post event) -> Measure.end());
+        NeoForge.EVENT_BUS.addListener((RenderGuiEvent.Post event) -> Measure.draw(event.getGuiGraphics()));
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Load event) -> Water.loaded(event.getLevel(), event.getChunk()));
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload event) -> Water.unloaded(event.getLevel(), event.getChunk()));
         NeoForge.EVENT_BUS.addListener(TraceFX::fogColor);
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> tick(Minecraft.getInstance()));
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn event) -> {
@@ -77,7 +89,9 @@ public final class TraceFX {
             if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
                 Effects.solidDone(false);
             } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+                Measure.mark("effects");
                 Effects.draw(0);
+                Measure.mark("game");
             }
             return;
         }
@@ -124,6 +138,9 @@ public final class TraceFX {
         }
         while (SETTINGS.consumeClick()) {
             mc.setScreen(new OptionsScreen(null));
+        }
+        while (MEASURE.consumeClick()) {
+            Measure.toggle();
         }
     }
 

@@ -143,6 +143,7 @@ final class AutoTest {
                     throw new IllegalStateException(e);
                 }
             }
+            case "measure" -> Measure.toggle();
             case "quit" -> mc.stop();
             default -> { }
         }

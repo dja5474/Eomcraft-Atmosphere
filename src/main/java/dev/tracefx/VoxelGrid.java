@@ -48,6 +48,8 @@ public final class VoxelGrid {
     private static final int MAX_BOXES = 12;
     private static final int MAX_RECORDS = 65535;
     private static final long BUDGET_NANOS = 2_000_000L;
+    /** How often the grid is looked through when no change was reported. */
+    private static final long LOOK_NANOS = 16_000_000L;
     public static final int RECORD_BINDING = 7;
 
     private static final int KIND_CUBE = 1;
@@ -68,6 +70,13 @@ public final class VoxelGrid {
     private static final long NONE = Long.MIN_VALUE;
     private final long[] held = new long[SX * SY * SZ];
     private final boolean[] dirty = new boolean[SX * SY * SZ];
+    /** A hash of what the texture holds in each section, or 0. */
+    private final long[] content = new long[SX * SY * SZ];
+    private final byte[] filled = new byte[SX * SY * SZ];
+    private boolean anyDirty;
+    private boolean unfinished;
+    private long center = NONE;
+    private long looked;
     private final Reference2IntOpenHashMap<BlockState> records = new Reference2IntOpenHashMap<>();
     private final RandomSource random = RandomSource.create(42L);
     private final Tex voxels = Tex.create3D(GL_R32UI, SX * 16, SY * 16, SZ * 16, false);
@@ -131,12 +140,16 @@ public final class VoxelGrid {
         int slot = slot(x, y, z);
         if (held[slot] == SectionPos.asLong(x, y, z)) {
             dirty[slot] = true;
+            anyDirty = true;
         }
     }
 
     /** Forgets everything, for a new world, new models or new block numbers. */
     public void reset() {
         Arrays.fill(held, NONE);
+        Arrays.fill(content, 0L);
+        Arrays.fill(filled, (byte) 0);
+        anyDirty = true;
         records.clear();
         recordCount = 1;
         uploadedRecords = 0;
@@ -156,9 +169,19 @@ public final class VoxelGrid {
         int cz = camera.getZ() >> 4;
         FrameUniforms.set("tfxGridMin", (cx - SX / 2) * 16 - (int) FrameState.shiftX, (cy - SY / 2) * 16,
                 (cz - SZ / 2) * 16 - (int) FrameState.shiftZ);
-        long end = System.nanoTime() + (unlimited ? 2_000_000_000L : BUDGET_NANOS);
+        long now = System.nanoTime();
+        long here = SectionPos.asLong(cx, cy, cz);
+        if (here == center && !anyDirty && !unfinished && now - looked < LOOK_NANOS) {
+            uploadRecords();
+            return;
+        }
+        center = here;
+        anyDirty = false;
+        unfinished = false;
+        looked = now;
+        long end = now + (unlimited ? 2_000_000_000L : BUDGET_NANOS);
         int count = SX * SY * SZ;
-        // One section per frame is read again in any case, in case a change was not reported.
+        // One section each time is read again in any case, in case a change was not reported.
         refresh = (refresh + 1) % count;
         for (int i = 0; i < count; i++) {
             int x = cx + order[i * 3];
@@ -170,6 +193,7 @@ public final class VoxelGrid {
                 continue;
             }
             if (System.nanoTime() > end) {
+                unfinished = true;
                 if (held[slot] != key && held[slot] != NONE) {
                     // Old blocks from the other side of the grid must not cast shadows here.
                     held[slot] = NONE;
@@ -191,6 +215,7 @@ public final class VoxelGrid {
             }
             return;
         }
+        boolean same = held[slot] == key;
         held[slot] = key;
         dirty[slot] = false;
         int index = chunk.getSectionIndexFromSectionY(y);
@@ -202,6 +227,7 @@ public final class VoxelGrid {
         BlockState last = null;
         int word = 0;
         boolean any = false;
+        long hash = 1125899906842597L;
         // In the order of a 3D texture: x runs fastest, then y, then z.
         for (int bz = 0, at = 0; bz < 16; bz++) {
             for (int by = 0; by < 16; by++) {
@@ -212,10 +238,18 @@ public final class VoxelGrid {
                         word = word(state);
                     }
                     any |= word != 0;
+                    hash = (hash ^ word) * 0x9E3779B97F4A7C15L;
+                    hash ^= hash >>> 29;
                     upload.put(at, word);
                 }
             }
         }
+        if (same && hash == content[slot] && filled[slot] == (any ? 1 : 0)) {
+            // Nothing that casts a shadow has changed, so the shadow map stays good.
+            return;
+        }
+        content[slot] = hash;
+        Pipeline.STATE.units();
         glBindTexture(GL_TEXTURE_3D, voxels.id);
         glTexSubImage3D(GL_TEXTURE_3D, 0, (x & SX - 1) * 16, (y & SY - 1) * 16, (z & SZ - 1) * 16, 16, 16, 16,
                 GL_RED_INTEGER, GL_UNSIGNED_INT, upload);
@@ -224,7 +258,13 @@ public final class VoxelGrid {
     }
 
     private void setSection(int x, int y, int z, int value) {
+        int slot = slot(x, y, z);
+        if (filled[slot] == value) {
+            return;
+        }
+        filled[slot] = (byte) value;
         flag.put(0, (byte) value);
+        Pipeline.STATE.units();
         glBindTexture(GL_TEXTURE_3D, sections.id);
         glTexSubImage3D(GL_TEXTURE_3D, 0, x & SX - 1, y & SY - 1, z & SZ - 1, 1, 1, 1, GL_RED_INTEGER, GL_UNSIGNED_BYTE, flag);
         revision++;
@@ -372,7 +412,6 @@ public final class VoxelGrid {
     }
 
     private void uploadRecords() {
-        int previous = glGetInteger(org.lwjgl.opengl.GL43C.GL_SHADER_STORAGE_BUFFER_BINDING);
         if (buffer == 0) {
             buffer = glGenBuffers();
             uploadedRecords = 0;
@@ -387,7 +426,8 @@ public final class VoxelGrid {
         }
         uploadedRecords = recordCount;
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, RECORD_BINDING, buffer);
-        glBindBuffer(GL_SHADER_STORAGE_BUFFER, previous);
+        // Like with uniform buffers, everyone binds before use.
+        glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
     }
 
     public void delete() {

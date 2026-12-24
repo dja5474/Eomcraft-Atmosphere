@@ -17,7 +17,7 @@ public final class Units {
                 "waterNoiseTexture", "atmosphereRamps", "dustPuffVolume", "dustDrift", "motesSheet", "moodRamps",
                 "windStreaks", "cloudMap", "cloudDissolve", "animeCloudVolume", "animeCloudLayout", "waterPixel",
                 "nightSky", "endNebula", "smaaAreaTex", "smaaSearchTex", "lightmap", "rcLightmap",
-                "tfxVoxels", "tfxSections", "tfxAtlas", "tfxAtlasInfo", "tfxDepthA", "tfxDepthB");
+                "tfxVoxels", "tfxSections", "tfxAtlas", "tfxAtlasInfo", "tfxDepthA");
         for (int i = 0; i < names.size(); i++) {
             TEXTURES.put(names.get(i), FIRST + i);
         }

@@ -57,6 +57,12 @@ public final class OptionsScreen extends OptionsSubScreen {
                         }
                     });
             widgets.add(button);
+            widgets.add(CycleButton.onOffBuilder(Measure.on()).withTooltip(value -> Tooltip.create(Component.translatable("eomcraft_atmosphere.measure.tip")))
+                    .create(0, 0, 150, 20, Component.translatable("eomcraft_atmosphere.measure.option"), (self, value) -> {
+                        if (value != Measure.on()) {
+                            Measure.toggle();
+                        }
+                    }));
         }
         for (String entry : Options.page(page).entries()) {
             if (entry.startsWith("[")) {

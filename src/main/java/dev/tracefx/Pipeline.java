@@ -7,6 +7,9 @@ import static org.lwjgl.opengl.GL20C.glDrawBuffers;
 import static org.lwjgl.opengl.GL30C.*;
 import static org.lwjgl.opengl.GL33C.glBindSampler;
 import static org.lwjgl.opengl.GL42C.*;
+import static org.lwjgl.opengl.GL44C.glBindImageTextures;
+import static org.lwjgl.opengl.GL44C.glBindSamplers;
+import static org.lwjgl.opengl.GL44C.glBindTextures;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
@@ -26,6 +29,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +73,8 @@ public final class Pipeline {
     private static int outputs;
     private static Matrix4f cleanProjection;
     private static Prog copyDepth;
+    /** What is on our texture units, counted from {@link Units#FIRST}. */
+    private static final int[] BOUND = new int[Units.TEXTURES.size()];
 
     private final Map<String, String> options = Options.pipelineSnapshot();
     private final boolean end;
@@ -82,7 +88,8 @@ public final class Pipeline {
     private final Map<String, Tex> spare = new HashMap<>();
     private final List<Tex> staticTextures = new ArrayList<>();
     private final VoxelGrid grid = new VoxelGrid();
-    private final int fbo = glGenFramebuffers();
+    /** A framebuffer for each set of textures that is drawn into. Drivers check one anew when its textures change. */
+    private final Map<List<Integer>, Integer> framebuffers = new HashMap<>();
     private final int vao = glGenVertexArrays();
     private TraceShaders shaders;
     private ShadowMap shadows;
@@ -163,6 +170,7 @@ public final class Pipeline {
             if (instance == null || instance.end != end || !instance.options.equals(Options.pipelineSnapshot())) {
                 free();
                 STATE.save();
+                STATE.units();
                 try {
                     instance = new Pipeline(end);
                     instance.load();
@@ -244,7 +252,9 @@ public final class Pipeline {
         if (drawing()) {
             // Only the colors, the rest of the lava stays as it is.
             outputs(1);
+            Measure.mark("lava");
             Effects.solidDone(true);
+            Measure.mark("world");
             phase = Phase.TRANSLUCENT;
             instance.translucentPending = true;
         }
@@ -276,10 +286,12 @@ public final class Pipeline {
 
     public static void endLevel() {
         if (drawing()) {
+            Measure.mark("depth");
             STATE.save();
             instance.beforeTranslucent();
-            instance.copyMainDepth("worldDepth");
+            instance.copyMainDepth("depthtex0");
             STATE.restore();
+            Measure.mark("hand");
             phase = Phase.HAND;
         }
     }
@@ -292,11 +304,14 @@ public final class Pipeline {
         phase = Phase.NONE;
         try {
             STATE.save();
+            Effects.inside = true;
             try {
                 instance.composite();
             } finally {
+                Effects.inside = false;
                 STATE.restore();
                 instance.release();
+                Measure.mark("gui");
             }
         } catch (RuntimeException e) {
             fail(e);
@@ -341,9 +356,11 @@ public final class Pipeline {
             return;
         }
         if (start && translucent && instance.translucentPending) {
+            Measure.mark("depth");
             STATE.save();
             instance.beforeTranslucent();
             STATE.restore();
+            Measure.mark("translucent");
         }
         if (TraceFX.SODIUM) {
             outputs(start ? translucent ? 4 : 2 : 1);
@@ -365,7 +382,7 @@ public final class Pipeline {
         boolean whole = tex.format == GL_R32UI;
         ByteBuffer pixels = MemoryUtil.memAlloc(tex.width * tex.height * (tex.target == GL_TEXTURE_3D ? 128 * 256 / tex.height : 1) * 4);
         STATE.save();
-        glActiveTexture(GL_TEXTURE0);
+        STATE.units();
         glBindTexture(tex.target, tex.id);
         glGetTexImage(tex.target, 0, whole ? org.lwjgl.opengl.GL30C.GL_RED_INTEGER : GL_RGBA, whole ? GL_UNSIGNED_INT : GL_UNSIGNED_BYTE, pixels);
         STATE.restore();
@@ -384,6 +401,7 @@ public final class Pipeline {
     static void compileCheck(boolean end) {
         Pipeline pipeline = new Pipeline(end);
         STATE.save();
+        STATE.units();
         try {
             pipeline.load();
         } catch (RuntimeException e) {
@@ -402,7 +420,7 @@ public final class Pipeline {
         if (shadowsOn) {
             shadows = new ShadowMap(end);
         }
-        draw("depth_merge", "/tracefx/merge_depth.fsh.glsl", "/tracefx/full.vsh.glsl");
+        draw("hand_depth", "/tracefx/hand_depth.fsh.glsl", "/tracefx/full.vsh.glsl");
         draw("sky", "/program/gbuffers/sky.fsh.glsl", "/tracefx/sky.vsh.glsl");
         if (shadowsOn && waterStyle != 0 || shadowsOn && Options.on("BIOME_MOTES")
                 || shadowsOn && Options.on("DESERT_DUST")) {
@@ -565,7 +583,7 @@ public final class Pipeline {
         boolean fullShafts = Options.integer("WORLD_SHAFT_MODE") == 1 || !volumetric;
         textures.put("shaftHistorySampler", cleared(fullShafts ? Tex.create2D(GL_RGBA16F, w, scale(h, 0.5f), true)
                 : Tex.create2D(GL_RGBA16F, 384, 108, true)));
-        for (String name : List.of("depthtex0", "depthtex1", "worldDepth", "solidDepth")) {
+        for (String name : List.of("depthtex0", "depthtex1")) {
             textures.put(name, Tex.create2D(GL_R32F, w, h, false));
         }
     }
@@ -575,9 +593,11 @@ public final class Pipeline {
     }
 
     private static final List<String> SCREEN_SIZED = List.of("colortex0", "colortex2", "colortex12", "colortex3", "colortex14",
-            "colortex9", "colortex11", "colortex15", "shaftHistorySampler", "depthtex0", "depthtex1", "worldDepth", "solidDepth", "weather");
+            "colortex9", "colortex11", "colortex15", "shaftHistorySampler", "depthtex0", "depthtex1", "weather");
 
     private void releaseTargets() {
+        framebuffers.values().forEach(org.lwjgl.opengl.GL30C::glDeleteFramebuffers);
+        framebuffers.clear();
         for (String name : SCREEN_SIZED) {
             Tex tex = textures.remove(name);
             if (tex != null) {
@@ -601,8 +621,8 @@ public final class Pipeline {
             shadows.delete();
         }
         grid.delete();
-        glDeleteFramebuffers(fbo);
         glDeleteVertexArrays(vao);
+        Arrays.fill(BOUND, 0);
     }
 
     // ---------------------------------------------------------------- textures
@@ -614,32 +634,49 @@ public final class Pipeline {
 
     private static void bind(String name, int target, int id) {
         int unit = Units.texture(name);
+        BOUND[unit - Units.FIRST] = id;
         glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(target, id);
         glBindSampler(unit, 0);
         glActiveTexture(GL_TEXTURE0);
     }
 
-    private void bindAll() {
-        textures.forEach((name, tex) -> {
-            if (Units.TEXTURES.containsKey(name)) {
-                bind(name, tex);
-            }
-        });
-        Units.IMAGES.forEach((name, unit) -> {
-            String texture = switch (name) {
+    private static final Map<String, String> IMAGE_TEXTURES = new HashMap<>();
+
+    static {
+        for (String name : Units.IMAGES.keySet()) {
+            IMAGE_TEXTURES.put(name, switch (name) {
                 case "shaftHistoryImg" -> "shaftHistorySampler";
                 case "airFroxelImg" -> "airFroxelSampler";
                 case "groundMapImg" -> "groundMapSampler";
                 default -> name.replace("colorimg", "colortex");
-            };
-            Tex tex = textures.get(texture);
-            glBindImageTexture(unit, tex.id, 0, tex.target == GL_TEXTURE_3D, 0, GL_READ_WRITE, tex.format);
+            });
+        }
+    }
+
+    /** All of ours at once where the driver can, else one by one. */
+    private void bindAll() {
+        boolean together = GL.getCapabilities().OpenGL44;
+        int[] images = new int[Units.IMAGES.size()];
+        textures.forEach((name, tex) -> put(name, tex, together));
+        Units.IMAGES.forEach((name, unit) -> {
+            Tex tex = textures.get(IMAGE_TEXTURES.get(name));
+            images[unit] = tex.id;
+            if (!together) {
+                glBindImageTexture(unit, tex.id, 0, tex.target == GL_TEXTURE_3D, 0, GL_READ_WRITE, tex.format);
+            }
         });
-        bind("tfxVoxels", grid.voxels());
-        bind("tfxSections", grid.sections());
+        put("tfxVoxels", grid.voxels(), together);
+        put("tfxSections", grid.sections(), together);
         if (BlockIds.texture() != null) {
-            bind("tfxAtlasInfo", BlockIds.texture());
+            put("tfxAtlasInfo", BlockIds.texture(), together);
+        }
+        if (together) {
+            // This one belongs to the game, which may have deleted it. It is bound right before each use.
+            BOUND[Units.texture("tfxDepthA") - Units.FIRST] = 0;
+            glBindTextures(Units.FIRST, BOUND);
+            glBindSamplers(Units.FIRST, new int[BOUND.length]);
+            glBindImageTextures(0, images);
         }
         Minecraft mc = Minecraft.getInstance();
         bind("tfxAtlas", GL_TEXTURE_2D, mc.getTextureManager().getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS).getId());
@@ -648,15 +685,28 @@ public final class Pipeline {
         bind("rcLightmap", GL_TEXTURE_2D, light);
     }
 
+    private static void put(String name, Tex tex, boolean later) {
+        Integer unit = Units.TEXTURES.get(name);
+        if (unit != null) {
+            if (later) {
+                BOUND[unit - Units.FIRST] = tex.id;
+            } else {
+                bind(name, tex);
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- the frame
 
     private void beginFrame(Minecraft mc) {
         target = mc.getMainRenderTarget();
-        if (BlockIds.tick()) {
+        boolean numbered = BlockIds.tick();
+        STATE.save();
+        if (numbered) {
             grid.reset();
         }
-        STATE.save();
         if (target.width != width || target.height != height) {
+            STATE.units();
             resize(target.width, target.height);
         }
         glBindFramebuffer(GL_FRAMEBUFFER, target.frameBufferId);
@@ -673,7 +723,7 @@ public final class Pipeline {
         weatherDrawn = false;
         STATE.restore();
         // The game binds its framebuffer before this, but not necessarily through the call we listen to.
-        boundFbo = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
+        boundFbo = STATE.drawFbo();
     }
 
     private static void attach(Tex... colors) {
@@ -685,45 +735,59 @@ public final class Pipeline {
     /** Gives the game its framebuffer back as it was. */
     private void release() {
         if (captured) {
-            captured = false;
             int previous = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
+            detach();
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previous);
+        }
+    }
+
+    /** The same, and leaves it bound. */
+    private void detach() {
+        if (captured) {
+            captured = false;
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target.frameBufferId);
             glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.getColorTextureId(), 0);
             for (int i = 1; i < 4; i++) {
                 glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, 0, 0);
             }
             drawBuffers(1);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previous);
         }
     }
 
     private void prepare(Camera camera, float partial, Matrix4f view, Matrix4f projection) {
         Minecraft mc = Minecraft.getInstance();
         FrameState.update(camera, partial, view, projection, cleanProjection == null ? projection : cleanProjection);
-        Vec3 position = camera.getPosition();
         STATE.save();
         glBindVertexArray(vao);
         if (BlockIds.texture() != null) {
+            Measure.mark("blocks");
             grid.update(mc.level, camera.getBlockPosition(), TraceFX.testing());
         }
+        Measure.mark("prepare");
         bindAll();
+        FrameUniforms.forget();
         FrameUniforms.upload();
         if (shadows != null) {
-            shadows.update(position, VoxelGrid.corner(camera.getBlockPosition()), grid.revision(), FrameUniforms::upload);
+            Measure.mark("shadow");
+            shadows.update(camera, partial, VoxelGrid.corner(camera.getBlockPosition()), grid.revision(), FrameUniforms::upload);
         }
         Vec3 block = Vec3.atLowerCornerOf(camera.getBlockPosition());
         if (programs.containsKey("ground_map") && (groundRevision != grid.revision() || !groundCamera.equals(block))) {
             groundRevision = grid.revision();
             groundCamera = block;
+            Measure.mark("ground");
             programs.get("ground_map").dispatch(16, 16, 1);
         }
         STATE.restore();
         if (shadows != null) {
+            Measure.mark("entity_shadow");
             shadows.drawEntities(camera, partial, mc.renderBuffers().bufferSource());
         }
+        Measure.mark("world");
     }
 
     private void sky(float partial, Matrix4f view, Matrix4f projection) {
+        Measure.mark("sky");
         STATE.save();
         glBindVertexArray(vao);
         Prog sky = programs.get("sky");
@@ -767,6 +831,7 @@ public final class Pipeline {
         RenderSystem.disableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.depthMask(true);
+        Measure.mark("world");
     }
 
     private void quad(ResourceLocation texture, float size, float y, float u0, float v0, float u1, float v1) {
@@ -791,7 +856,7 @@ public final class Pipeline {
     private void beforeTranslucent() {
         if (translucentPending) {
             translucentPending = false;
-            copyMainDepth("solidDepth");
+            copyMainDepth("depthtex1");
         }
     }
 
@@ -818,17 +883,28 @@ public final class Pipeline {
     }
 
     private void into(Tex... colors) {
+        Integer[] ids = new Integer[colors.length];
+        for (int i = 0; i < ids.length; i++) {
+            ids[i] = colors[i].id;
+        }
+        Integer known = framebuffers.get(Arrays.asList(ids));
+        if (known != null) {
+            glBindFramebuffer(GL_FRAMEBUFFER, known);
+            return;
+        }
+        int fbo = glGenFramebuffers();
+        framebuffers.put(List.of(ids), fbo);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         attach(colors);
         drawBuffers(colors.length);
     }
 
-    private void mergeDepth(String world, String result) {
-        into(textures.get(result));
+    /** The game clears the depth before the hand, so the hand is alone in it. */
+    private void handDepth() {
+        into(textures.get("depthtex0"), textures.get("depthtex1"));
         glViewport(0, 0, width, height);
-        bind("tfxDepthA", textures.get(world));
-        bind("tfxDepthB", GL_TEXTURE_2D, target.getDepthTextureId());
-        programs.get("depth_merge").use();
+        bind("tfxDepthA", GL_TEXTURE_2D, target.getDepthTextureId());
+        programs.get("hand_depth").use();
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
 
@@ -867,30 +943,55 @@ public final class Pipeline {
 
     private void composite() {
         glBindVertexArray(vao);
-        mergeDepth("worldDepth", "depthtex0");
-        mergeDepth("solidDepth", "depthtex1");
+        Measure.mark("depth");
+        handDepth();
         bindAll();
-        screenGroups("shore_map", 0.5f, 8);
-        groups("shore_water", 16, 16, 1);
-        groups("shore_land", 16, 16, 1);
-        pass("water", 1.0f, "colortex0");
+        int eye = FrameUniforms.integer("isEyeInWater");
+        if (Water.anywhere()) {
+            Measure.mark("shore");
+            screenGroups("shore_map", 0.5f, 8);
+            groups("shore_water", 16, 16, 1);
+            groups("shore_land", 16, 16, 1);
+            if (eye != 1) {
+                Measure.mark("water");
+                pass("water", 1.0f, "colortex0");
+            }
+        }
+        Measure.mark("bloom");
         if (programs.containsKey("bloom_bright")) {
             pass("bloom_bright", 1.0f, "colortex1");
             mips("colortex1");
             pass("bloom_combine", 0.5f, "colortex1");
         }
         boolean small = Options.on("WORLD_SHAFTS") && Options.on("SHADOWS") && Options.integer("WORLD_SHAFT_MODE") == 0;
-        groups("air_froxels", small ? 12 : 10, small ? 54 : 45, 1);
+        Measure.mark("air");
+        if (eye != 1 && eye != 2) {
+            groups("air_froxels", small ? 12 : 10, small ? 54 : 45, 1);
+        }
         pass("air", 0.5f, "colortex11");
+        Measure.mark("clouds");
         screenGroups("cloud_mask", 0.25f, 8);
         screenGroups("cloud_mask_near", 0.25f, 8);
+        Measure.mark("shafts");
         screenGroups("world_shafts", 0.5f, 8);
+        Measure.mark("edges");
         pass("edges", 1.0f, hdr ? "colortex0" : "colortex14");
-        screenGroups("storm", 1.0f, 16);
-        groups("storm_grains", 4, 4, 10);
-        screenGroups("clouds", 0.5f, 8);
-        screenGroups("weather_fx", 0.5f, 8);
+        if (specks(eye)) {
+            Measure.mark("specks");
+            screenGroups("storm", 1.0f, 16);
+            groups("storm_grains", 4, 4, 10);
+        }
+        if (FrameState.overworldSky && eye != 1) {
+            Measure.mark("clouds");
+            screenGroups("clouds", 0.5f, 8);
+        }
+        if (windborne(eye)) {
+            Measure.mark("weather_fx");
+            screenGroups("weather_fx", 0.5f, 8);
+        }
+        Measure.mark("scene");
         pass("scene", 1.0f, "colortex0");
+        Measure.mark("aa");
         pass("aa1", 1.0f, "colortex2");
         pass("aa2", 1.0f, "colortex2");
         if (antialiasing >= 2) {
@@ -899,15 +1000,41 @@ public final class Pipeline {
             pass("aa3", 1.0f, "colortex0");
         }
 
-        release();
+        Measure.mark("final");
+        detach();
         glBindFramebuffer(GL_FRAMEBUFFER, target.frameBufferId);
         glViewport(0, 0, width, height);
         programs.get("final").use();
         glDrawArrays(GL_TRIANGLES, 0, 3);
+        Measure.mark("effects");
         if (weatherDrawn) {
             Effects.weatherLayer(textures.get("weather"));
         }
-        Effects.draw(textures.get("solidDepth").id);
+        Effects.draw(textures.get("depthtex1").id);
+    }
+
+    /** False when sand grains and motes would find nothing to draw: the conditions of storm.csh, those that vary softly a little wider. */
+    private boolean specks(int eye) {
+        if (FrameUniforms.get("stormAmount") > 0.0f) {
+            return true;
+        }
+        if (eye != 0) {
+            return false;
+        }
+        if (end) {
+            return !Options.on("FX_END_DUST");
+        }
+        float dark = 1.0f - FrameUniforms.integer("eyeBrightnessSmooth", 1) / 240.0f;
+        float dry = 1.0f - FrameUniforms.get("rainStrength");
+        float blossoms = (FrameUniforms.get("airBiomeFlower") + FrameUniforms.get("airBiomeCherry")) * FrameUniforms.get("skyWeatherShown");
+        return FrameState.overworldSky && (blossoms * dry > 0.019f || FrameUniforms.get("airBiomeSwamp") * dry > 0.019f || dark > 0.4f);
+    }
+
+    /** False when weather_fx.csh would find no dust, sand or snow in the wind. */
+    private static boolean windborne(int eye) {
+        return FrameState.overworldSky && eye == 0 && FrameUniforms.integer("eyeBrightnessSmooth", 1) > 36
+                && (FrameUniforms.get("stormAmount") > 0.0f || FrameUniforms.get("airClimateWarm") > 1.0e-3f
+                || FrameUniforms.get("blizzardAmount") > 1.0e-3f);
     }
 
     private void mips(String name) {

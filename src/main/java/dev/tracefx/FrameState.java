@@ -79,6 +79,11 @@ public final class FrameState {
         lastNanos = now;
         time = (time + dt) % 3600.0;
         frame = (frame + 1) % 720720;
+        if (TraceFX.FROZEN) {
+            dt = 1.0;
+            time = 100.0;
+            frame &= 3;
+        }
 
         Vec3 cam = camera.getPosition();
         shiftX = rint(cam.x / WRAP) * WRAP;

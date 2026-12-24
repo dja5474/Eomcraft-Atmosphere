@@ -5,12 +5,15 @@ import static org.lwjgl.opengl.GL42C.*;
 import static org.lwjgl.opengl.GL43C.*;
 
 import dev.tracefx.TraceFX;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import org.joml.Matrix4f;
 
 /** A linked program. Textures sit on fixed units and most values in the shared block, so only a few uniforms are left. */
 public final class Prog {
     private final int id;
     private final float[] matrix = new float[16];
+    /** Asking the driver for these each time is slow. */
+    private final Object2IntOpenHashMap<String> locations = new Object2IntOpenHashMap<>();
 
     private Prog(int id) {
         this.id = id;
@@ -71,36 +74,45 @@ public final class Prog {
         return new Prog(id);
     }
 
+    private int at(String uniform) {
+        int location = locations.getOrDefault(uniform, -2);
+        if (location == -2) {
+            location = glGetUniformLocation(id, uniform);
+            locations.put(uniform, location);
+        }
+        return location;
+    }
+
     public void use() {
         glUseProgram(id);
     }
 
     public void set(String uniform, int value) {
-        glUniform1i(glGetUniformLocation(id, uniform), value);
+        glUniform1i(at(uniform), value);
     }
 
     public void set(String uniform, int x, int y, int z) {
-        glUniform3i(glGetUniformLocation(id, uniform), x, y, z);
+        glUniform3i(at(uniform), x, y, z);
     }
 
     public void set(String uniform, float value) {
-        glUniform1f(glGetUniformLocation(id, uniform), value);
+        glUniform1f(at(uniform), value);
     }
 
     public void set(String uniform, float x, float y) {
-        glUniform2f(glGetUniformLocation(id, uniform), x, y);
+        glUniform2f(at(uniform), x, y);
     }
 
     public void set(String uniform, float x, float y, float z) {
-        glUniform3f(glGetUniformLocation(id, uniform), x, y, z);
+        glUniform3f(at(uniform), x, y, z);
     }
 
     public void set(String uniform, float x, float y, float z, float w) {
-        glUniform4f(glGetUniformLocation(id, uniform), x, y, z, w);
+        glUniform4f(at(uniform), x, y, z, w);
     }
 
     public void set(String uniform, Matrix4f value) {
-        glUniformMatrix4fv(glGetUniformLocation(id, uniform), false, value.get(matrix));
+        glUniformMatrix4fv(at(uniform), false, value.get(matrix));
     }
 
     /** Runs a compute shader and makes its writes visible to everything after it. */

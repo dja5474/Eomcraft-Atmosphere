@@ -9,6 +9,8 @@ import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.tracefx.gl.GlState;
 import dev.tracefx.gl.Prog;
 import dev.tracefx.gl.Tex;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -23,7 +25,7 @@ import org.joml.Vector3d;
 
 /**
  * The sun's depth map. The blocks come from rays through {@link VoxelGrid}, spread over a few frames and only when
- * something changed. Players and other entities are drawn into a copy of it every frame.
+ * something changed. Players and other entities are drawn into a copy of it every frame, when there are any.
  */
 public final class ShadowMap {
     private static final int STRIPS = 4;
@@ -56,6 +58,8 @@ public final class ShadowMap {
     private State front = new State();
     private State back = new State();
     private int strip = -1;
+    /** The entities that cast a shadow this frame. */
+    private final List<Entity> casters = new ArrayList<>();
 
     ShadowMap(boolean end) {
         String vertex = ShaderSource.program("/tracefx/full.vsh.glsl", end, "");
@@ -87,7 +91,9 @@ public final class ShadowMap {
     }
 
     /** Traces what is due and leaves the matrices of the visible map in the uniform block. Raw GL, state saved by the caller. */
-    void update(Vec3 camera, Vec3 gridMin, int revision, Runnable upload) {
+    void update(Camera viewer, float partial, Vec3 gridMin, int revision, Runnable upload) {
+        Vec3 camera = viewer.getPosition();
+        findCasters(viewer, partial);
         double x = snap(camera.x);
         double y = snap(camera.y);
         double z = snap(camera.z);
@@ -125,13 +131,51 @@ public final class ShadowMap {
         FrameUniforms.set("shadowModelView", shadow);
         FrameUniforms.set("shadowModelViewInverse", new Matrix4f(shadow).invert());
         upload.run();
-        copy(front.depth, live);
+        boolean copied = !casters.isEmpty();
+        if (copied) {
+            copy(front.depth, live);
+        }
         if (colored) {
-            copy(front.allDepth, liveAll);
-            Pipeline.bind("shadowtex0", liveAll);
+            if (copied) {
+                copy(front.allDepth, liveAll);
+            }
+            Pipeline.bind("shadowtex0", copied ? liveAll : front.allDepth);
             Pipeline.bind("shadowcolor0", front.color);
         }
-        Pipeline.bind("shadowtex1", live);
+        Pipeline.bind("shadowtex1", copied ? live : front.depth);
+    }
+
+    private void findCasters(Camera camera, float partial) {
+        casters.clear();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        if (entities) {
+            for (Entity entity : mc.level.entitiesForRendering()) {
+                addCaster(entity, camera.getPosition(), partial);
+            }
+        } else if (player && camera.getEntity() != null && mc.level.getEntity(camera.getEntity().getId()) == camera.getEntity()) {
+            addCaster(camera.getEntity(), camera.getPosition(), partial);
+        }
+    }
+
+    private void addCaster(Entity entity, Vec3 eye, float partial) {
+        double reach = Math.min(Options.integer("SHADOW_DISTANCE"), ENTITY_REACH);
+        if (!entity.isInvisible() && !entity.isSpectator() && place(entity, eye, partial).lengthSqr() <= reach * reach) {
+            casters.add(entity);
+        }
+    }
+
+    private static float partial(Entity entity, float partial) {
+        return entity.level().tickRateManager().isEntityFrozen(entity) ? 1.0f : partial;
+    }
+
+    /** From the camera. */
+    private static Vec3 place(Entity entity, Vec3 eye, float partial) {
+        float at = partial(entity, partial);
+        return new Vec3(Mth.lerp(at, entity.xOld, entity.getX()) - eye.x, Mth.lerp(at, entity.yOld, entity.getY()) - eye.y,
+                Mth.lerp(at, entity.zOld, entity.getZ()) - eye.z);
     }
 
     private static double snap(double value) {
@@ -186,19 +230,15 @@ public final class ShadowMap {
     /** Draws the models of players and entities through the game's own renderers. */
     void drawEntities(Camera camera, float partial, MultiBufferSource.BufferSource buffers) {
         Minecraft mc = Minecraft.getInstance();
-        if (!entities && !player || mc.level == null) {
+        if (casters.isEmpty()) {
             return;
         }
         Vec3 eye = camera.getPosition();
-        double reach = Math.min(Options.integer("SHADOW_DISTANCE"), ENTITY_REACH);
         EntityRenderDispatcher dispatcher = mc.getEntityRenderDispatcher();
         dispatcher.prepare(mc.level, camera, mc.crosshairPickEntity);
         dispatcher.setRenderShadow(false);
         boolean hitBoxes = dispatcher.shouldRenderHitBoxes();
         dispatcher.setRenderHitBoxes(false);
-        int previousFbo = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
-        int[] viewport = new int[4];
-        glGetIntegerv(GL_VIEWPORT, viewport);
         // Shaders without a shadow version keep this projection, which moves everything they draw out of view.
         RenderSystem.backupProjectionMatrix();
         RenderSystem.setProjectionMatrix(new Matrix4f().zero(), VertexSorting.DISTANCE_TO_ORIGIN);
@@ -212,20 +252,11 @@ public final class ShadowMap {
             target(live, null);
             glViewport(0, 0, size, size);
             PoseStack pose = new PoseStack();
-            for (Entity entity : mc.level.entitiesForRendering()) {
-                boolean isViewer = entity == camera.getEntity();
-                if (!(entities || player && isViewer) || entity.isInvisible() || entity.isSpectator()) {
-                    continue;
-                }
-                float entityPartial = mc.level.tickRateManager().isEntityFrozen(entity) ? 1.0f : partial;
-                double x = Mth.lerp(entityPartial, entity.xOld, entity.getX()) - eye.x;
-                double y = Mth.lerp(entityPartial, entity.yOld, entity.getY()) - eye.y;
-                double z = Mth.lerp(entityPartial, entity.zOld, entity.getZ()) - eye.z;
-                if (x * x + y * y + z * z > reach * reach) {
-                    continue;
-                }
+            for (Entity entity : casters) {
+                float entityPartial = partial(entity, partial);
+                Vec3 place = place(entity, eye, partial);
                 float yaw = Mth.lerp(entityPartial, entity.yRotO, entity.getYRot());
-                dispatcher.render(entity, x, y, z, yaw, entityPartial, pose, buffers, LightTexture.FULL_BRIGHT);
+                dispatcher.render(entity, place.x, place.y, place.z, yaw, entityPartial, pose, buffers, LightTexture.FULL_BRIGHT);
             }
             buffers.endBatch();
         } finally {
@@ -235,8 +266,8 @@ public final class ShadowMap {
             RenderSystem.restoreProjectionMatrix();
             dispatcher.setRenderShadow(true);
             dispatcher.setRenderHitBoxes(hitBoxes);
-            glBindFramebuffer(GL_FRAMEBUFFER, previousFbo);
-            glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+            // The caller has just put its state back, these belong to it.
+            Pipeline.STATE.restoreTarget();
             if (colored) {
                 mergeEntities();
             }
