@@ -52,8 +52,6 @@ public final class Effects {
     private static final int SPRITE_END = 4;
     private static final int SPRITE_NETHER = 5;
     private static final int SPRITE_BURST = 6;
-    private static final int SPRITE_EMBER = 7;
-    private static final int SPRITE_ASH = 8;
     private static final double PORTAL_REACH = 48.0;
     private static final GlState STATE = new GlState();
     /** Trace's own passes are running, which have already saved the state and will put it back. */
@@ -102,8 +100,6 @@ public final class Effects {
     private static final Drift GRAINS = new Drift(40.0f, 26.0f);
     private static final Drift DUST = new Drift(44.0f, 30.0f);
 
-    private static final Drift EMBERS = new Drift(40.0f, 28.0f);
-    private static final Drift ASHES = new Drift(36.0f, 26.0f);
 
     private static Prog streak;
     private static Prog sprite;
@@ -114,8 +110,6 @@ public final class Effects {
     private static int lavaVao;
     private static int lavaRows;
     private static int lavaCount;
-    /** How much of the surroundings is lava, from 0 to 1, slowly following. */
-    private static float lavaShare;
     private static int vao;
     private static Tex columns;
     private static ByteBuffer columnData;
@@ -187,7 +181,6 @@ public final class Effects {
             mapCenter = null;
             Portals.clear();
             Lava.clear();
-            lavaShare = 0.0f;
             for (int i = 0; i < 4; i++) {
                 SHARE[i] = SMOOTH[i] = 0.0f;
             }
@@ -208,7 +201,6 @@ public final class Effects {
         }
         if (on("FX_LAVA_SURFACE") || on("FX_LAVA_PARTICLES")) {
             Lava.tick(level, eye, time, on("FX_LAVA_PARTICLES") ? Options.number("FX_LAVA_PARTICLES_AMOUNT") : 0.0f);
-            lavaShare += (Math.min(Lava.blocks / 6000.0f, 1.0f) - lavaShare) * 0.03f;
         }
         if (surface(level) && level.getRainLevel(1.0f) > 0.0f && (on("FX_RAIN") || on("FX_BLIZZARD") || on("FX_SANDSTORM"))) {
             BlockPos center = BlockPos.containing(eye);
@@ -303,8 +295,6 @@ public final class Effects {
         GUSTS.move(dt, wx * 24.0 * gust, -1.6, wz * 24.0 * gust);
         GRAINS.move(dt, wx * 15.0 * gust, -1.2, wz * 15.0 * gust);
         DUST.move(dt, 0.10, 0.12, 0.06);
-        EMBERS.move(dt, 0.35, 0.55, 0.18);
-        ASHES.move(dt, 0.25, -0.30, 0.12);
     }
 
     private static boolean ready() {
@@ -439,21 +429,8 @@ public final class Effects {
         glBindVertexArray(vao);
     }
 
-    private static void lavaParticles(ClientLevel world, int worldDepth) {
+    private static void lavaParticles(int worldDepth) {
         blend(false);
-        if (world.dimension() == Level.NETHER) {
-            float amount = Options.number("FX_LAVA_PARTICLES_AMOUNT") * (0.25f + 0.75f * lavaShare);
-            use(sprite, worldDepth);
-            sprite(SPRITE_ASH, 1.0f, 1.0f);
-            ASHES.apply(sprite);
-            quads((int) (1100 * amount));
-            sprite(SPRITE_EMBER, 1.0f, 1.0f);
-            EMBERS.apply(sprite);
-            quads((int) (1300 * amount));
-        }
-        if (Lava.LIST.isEmpty()) {
-            return;
-        }
         use(lava, worldDepth);
         Vector3f right = view.positiveX(new Vector3f());
         Vector3f up = view.positiveY(new Vector3f());
@@ -494,7 +471,7 @@ public final class Effects {
         boolean weather = surface(world) && world.getRainLevel(partial) > 0.0f && mapCenter != null && !eyeInFluid;
         boolean dust = world.dimension() == Level.END && on("FX_END_DUST") && !eyeInFluid;
         boolean sparks = !Portals.nether.isEmpty() || !Portals.end.isEmpty() || !Portals.BURSTS.isEmpty();
-        boolean hot = on("FX_LAVA_PARTICLES") && !eyeInFluid && (world.dimension() == Level.NETHER || !Lava.LIST.isEmpty());
+        boolean hot = on("FX_LAVA_PARTICLES") && !eyeInFluid && !Lava.LIST.isEmpty();
         boolean pack = IrisCompat.packInUse();
         if (!weather && !dust && !sparks && !hot && !pack) {
             return;
@@ -522,7 +499,7 @@ public final class Effects {
         }
         bursts(worldDepth);
         if (hot) {
-            lavaParticles(world, worldDepth);
+            lavaParticles(worldDepth);
         }
         if (weather) {
             if (worldDepth == 0) {
