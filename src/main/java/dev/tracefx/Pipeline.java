@@ -492,6 +492,9 @@ public final class Pipeline {
     }
 
     private void compute(String name, String path) {
+        if (TraceFX.PLAIN) {
+            return;
+        }
         programs.put(name, Prog.compute(name, ShaderSource.program(path, end, "")));
     }
 
@@ -656,18 +659,21 @@ public final class Pipeline {
 
     /** All of ours at once where the driver can, else one by one. */
     private void bindAll() {
-        boolean together = GL.getCapabilities().OpenGL44;
+        boolean together = GL.getCapabilities().OpenGL44 && !TraceFX.PLAIN;
         int[] images = new int[Units.IMAGES.size()];
         textures.forEach((name, tex) -> put(name, tex, together));
         Units.IMAGES.forEach((name, unit) -> {
             Tex tex = textures.get(IMAGE_TEXTURES.get(name));
             images[unit] = tex.id;
-            if (!together) {
+            if (!together && !TraceFX.PLAIN) {
                 glBindImageTexture(unit, tex.id, 0, tex.target == GL_TEXTURE_3D, 0, GL_READ_WRITE, tex.format);
             }
         });
         put("tfxVoxels", grid.voxels(), together);
         put("tfxSections", grid.sections(), together);
+        if (grid.records() != null) {
+            put("tfxRecordData", grid.records(), together);
+        }
         if (BlockIds.texture() != null) {
             put("tfxAtlasInfo", BlockIds.texture(), together);
         }
@@ -1046,6 +1052,14 @@ public final class Pipeline {
     /** Null when the graphics driver can run the shaders, else the reason in the language file. */
     static String driverProblem() {
         var caps = GL.getCapabilities();
-        return caps.OpenGL43 ? null : "eomcraft_atmosphere.problem.driver";
+        if (TraceFX.PLAIN) {
+            int units = glGetInteger(org.lwjgl.opengl.GL20C.GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS);
+            TraceFX.LOG.info("Drawing without compute shaders on {}, OpenGL {}, {} texture units, {} in a shader", glGetString(GL_RENDERER),
+                    glGetString(GL_VERSION), units, glGetInteger(org.lwjgl.opengl.GL20C.GL_MAX_TEXTURE_IMAGE_UNITS));
+            if (units < Units.FIRST + Units.TEXTURES.size()) {
+                return "eomcraft_atmosphere.problem.driver";
+            }
+        }
+        return (TraceFX.PLAIN ? caps.OpenGL41 : caps.OpenGL43) ? null : "eomcraft_atmosphere.problem.driver";
     }
 }

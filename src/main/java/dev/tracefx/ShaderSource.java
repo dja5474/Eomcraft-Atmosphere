@@ -20,7 +20,7 @@ public final class ShaderSource {
     private static final Pattern IMAGE = Pattern.compile("^\\s*layout\\((\\w+)\\)\\s*uniform\\s+(\\w+\\s+)?(u?image[23]D)\\s+(\\w+)\\s*;.*$");
     private static final Pattern FIXED_FUNCTION = Pattern.compile(
             "\\bgl_(Vertex|Color|Normal|MultiTexCoord0|MultiTexCoord1|TextureMatrix|NormalMatrix|ModelViewMatrix|ProjectionMatrix)\\b");
-    public static final String VERSION = "#version 430 core\n";
+    public static final String VERSION = TraceFX.PLAIN ? "#version 410 core\n" : "#version 430 core\n";
     private static final String HEADER = """
             #define TRACEFX 1
             #define MC_VERSION 12101
@@ -69,6 +69,9 @@ public final class ShaderSource {
     /** With a second file placed after the uniform block and before the main one. */
     public static String body(String path, boolean end, String defines, String shim) {
         StringBuilder out = new StringBuilder(HEADER);
+        if (TraceFX.PLAIN) {
+            out.append("#define TFX_PLAIN 1\n");
+        }
         if (end) {
             out.append("#define TRACE_END 1\n");
         }
@@ -127,7 +130,7 @@ public final class ShaderSource {
         Matcher m = SAMPLER.matcher(line);
         if (m.matches()) {
             Integer unit = Units.TEXTURES.get(m.group(2));
-            return unit == null ? line : "layout(binding = " + unit + ") uniform " + m.group(1) + " " + m.group(2) + ";";
+            return unit == null || TraceFX.PLAIN ? line : "layout(binding = " + unit + ") uniform " + m.group(1) + " " + m.group(2) + ";";
         }
         m = IMAGE.matcher(line);
         if (m.matches()) {

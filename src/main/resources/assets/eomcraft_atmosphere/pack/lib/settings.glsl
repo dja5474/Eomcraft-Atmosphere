@@ -360,7 +360,7 @@ const float entityShadowDistanceMul = 0.6667;
 #if defined STORM_PASS || defined MOTES_COMPUTE
 #define OVERLAY_PASS
 #endif
-#if defined HDR && CLOUD_STYLE > 0
+#if defined HDR && CLOUD_STYLE > 0 && !defined TFX_PLAIN
 #define SCENE_CLOUDS_COMPUTE
 #endif
 #if defined HDR && (defined AIR_FROXELS || !defined ATMOSPHERE_VOLUMETRIC) && (defined DUST_PUFFS || defined WEATHER_SANDSTORM || defined WEATHER_BLIZZARD)

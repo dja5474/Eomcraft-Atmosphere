@@ -6,7 +6,7 @@ const int colortex15Format = RGBA16F;
 */
 const bool colortex15Clear = false;
 
-#if RC_DEBUG != 6
+#if RC_DEBUG != 6 && !defined TFX_PLAIN
 uniform sampler2D colortex15;
 
 int CloudMaskLayers(ivec2 pixel) {

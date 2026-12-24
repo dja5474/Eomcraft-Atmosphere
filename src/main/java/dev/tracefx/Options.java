@@ -35,6 +35,8 @@ public final class Options {
     /** Options of Trace features this mod leaves out: colored block light and bounce light. */
     private static final Set<String> FORCED_OFF = Set.of("RC", "RCPG_PATH_TRACED", "FLOOD_LIGHT", "RC_HANDHELD_LIGHT",
             "RC_COLORED_LIGHT", "RC_LIGHT_CACHE");
+    /** What needs compute shaders and has no other way to be drawn. */
+    private static final Set<String> COMPUTE_ONLY = Set.of("AIR_FROXELS", "WORLD_SHAFTS", "BIOME_MOTES", "WATER_WAKES", "DESERT_DUST");
     private static final Pattern VALUE = Pattern.compile("^#define (\\w+) (\\S+) // \\[(.*)]\\s*$");
     private static final Pattern CONST = Pattern.compile("^const (int|float) (\\w+) = (\\S+); // \\[(.*)]\\s*$");
     private static final Pattern TOGGLE = Pattern.compile("^(//)?#define (\\w+)\\s*$");
@@ -200,12 +202,16 @@ public final class Options {
         enabled = value;
     }
 
+    private static boolean forcedOff(String name) {
+        return FORCED_OFF.contains(name) || TraceFX.PLAIN && COMPUTE_ONLY.contains(name);
+    }
+
     public static Option option(String name) {
-        return FORCED_OFF.contains(name) ? null : OPTIONS.get(name);
+        return forcedOff(name) ? null : OPTIONS.get(name);
     }
 
     public static String get(String name) {
-        if (FORCED_OFF.contains(name)) {
+        if (forcedOff(name)) {
             return "false";
         }
         Option option = OPTIONS.get(name);

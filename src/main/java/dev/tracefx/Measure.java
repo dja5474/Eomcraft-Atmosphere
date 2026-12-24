@@ -55,6 +55,8 @@ public final class Measure {
     private static Row total;
     private static double interval;
     private static String card = "";
+    /** Some drivers, like those of Apple, have no clock on the graphics card. */
+    private static boolean clock;
 
     private Measure() {
     }
@@ -72,6 +74,7 @@ public final class Measure {
                 frames[i] = new Frame();
                 glGenQueries(frames[i].queries);
             }
+            clock = glGetQueryi(GL_TIMESTAMP, GL_QUERY_COUNTER_BITS) > 0;
             card = String.valueOf(glGetString(GL_RENDERER));
             total = null;
             rows = List.of();
@@ -118,7 +121,9 @@ public final class Measure {
         if (frame == null || frame.count >= MARKS) {
             return;
         }
-        glQueryCounter(frame.queries[frame.count], GL_TIMESTAMP);
+        if (clock) {
+            glQueryCounter(frame.queries[frame.count], GL_TIMESTAMP);
+        }
         frame.names[frame.count] = name;
         frame.cpu[frame.count++] = System.nanoTime();
     }
@@ -132,13 +137,13 @@ public final class Measure {
     }
 
     private static boolean collect(Frame frame) {
-        if (glGetQueryObjecti(frame.queries[frame.count - 1], GL_QUERY_RESULT_AVAILABLE) == 0) {
+        if (clock && glGetQueryObjecti(frame.queries[frame.count - 1], GL_QUERY_RESULT_AVAILABLE) == 0) {
             return false;
         }
         frame.waiting = false;
-        long before = glGetQueryObjectui64(frame.queries[0], GL_QUERY_RESULT);
+        long before = !clock ? 0L : glGetQueryObjectui64(frame.queries[0], GL_QUERY_RESULT);
         for (int i = 1; i < frame.count; i++) {
-            long gpu = glGetQueryObjectui64(frame.queries[i], GL_QUERY_RESULT);
+            long gpu = !clock ? 0L : glGetQueryObjectui64(frame.queries[i], GL_QUERY_RESULT);
             Sum sum = sums.computeIfAbsent(frame.names[i - 1], key -> new Sum());
             sum.gpu += (gpu - before) * 1.0e-6;
             sum.cpu += (frame.cpu[i] - frame.cpu[i - 1]) * 1.0e-6;
@@ -167,7 +172,7 @@ public final class Measure {
                 list.add(new Row(name(entry.getKey()), g, c));
             }
         }
-        list.sort((a, b) -> Double.compare(b.gpu, a.gpu));
+        list.sort((a, b) -> clock ? Double.compare(b.gpu, a.gpu) : Double.compare(b.cpu, a.cpu));
         list.add(new Row(name("rest"), restGpu, restCpu));
         rows = list;
         total = new Row(name("total"), gpu, cpu);
@@ -197,7 +202,7 @@ public final class Measure {
             head.add(name("wait"));
         } else {
             head.add(Component.translatable("eomcraft_atmosphere.measure.frame", Math.round(1000.0 / interval), ms(interval)));
-            head.add(name(total.gpu > interval * 0.85 ? "limit_gpu" : "limit_other"));
+            head.add(name(!clock ? "no_clock" : total.gpu > interval * 0.85 ? "limit_gpu" : "limit_other"));
         }
         head.add(Component.literal(card));
         String profile = Options.currentProfile();
@@ -244,7 +249,7 @@ public final class Measure {
             for (Row row : lines) {
                 y += 10;
                 int color = row == total ? 0xFFFFFFFF : row.gpu >= 0.2 ? 0xFFFFB347 : row.gpu >= 0.05 ? 0xFFFFF0A0 : 0xFFC0C0C0;
-                columns(graphics, font, y, right, row.name, ms(row.gpu), ms(row.cpu), color);
+                columns(graphics, font, y, right, row.name, clock ? ms(row.gpu) : "-", ms(row.cpu), color);
             }
         }
         graphics.pose().popPose();

@@ -26,7 +26,14 @@ public final class SodiumShaders {
         }
     }
 
-    public static void endLayer() {
+    public static void endLayer(Object program) {
+        if (inside && TraceFX.PLAIN && program != null && Pipeline.active()) {
+            try {
+                Units.connect((int) program.getClass().getMethod("handle").invoke(program));
+            } catch (ReflectiveOperationException e) {
+                TraceFX.LOG.error("This version of Sodium is not supported, chunks may look wrong", e);
+            }
+        }
         inside = false;
     }
 

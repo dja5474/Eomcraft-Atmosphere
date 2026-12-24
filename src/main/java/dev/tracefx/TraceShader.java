@@ -19,6 +19,7 @@ public final class TraceShader extends ShaderInstance {
     TraceShader(ResourceProvider provider, ResourceLocation name, VertexFormat format, int outputs) throws IOException {
         super(provider, name, format);
         this.outputs = outputs;
+        Units.connect(getId());
         hand = Uniform.glGetUniformLocation(getId(), "tfxHand");
         blockEntities = Uniform.glGetUniformLocation(getId(), "tfxBlockEntities");
         item = Uniform.glGetUniformLocation(getId(), "currentRenderedItemId");

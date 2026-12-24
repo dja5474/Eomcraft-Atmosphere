@@ -1,5 +1,9 @@
 package dev.tracefx;
 
+import static org.lwjgl.opengl.GL20C.glGetUniformLocation;
+import static org.lwjgl.opengl.GL31C.*;
+import static org.lwjgl.opengl.GL41C.glProgramUniform1i;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +21,7 @@ public final class Units {
                 "waterNoiseTexture", "atmosphereRamps", "dustPuffVolume", "dustDrift", "motesSheet", "moodRamps",
                 "windStreaks", "cloudMap", "cloudDissolve", "animeCloudVolume", "animeCloudLayout", "waterPixel",
                 "nightSky", "endNebula", "smaaAreaTex", "smaaSearchTex", "lightmap", "rcLightmap",
-                "tfxVoxels", "tfxSections", "tfxAtlas", "tfxAtlasInfo", "tfxDepthA");
+                "tfxVoxels", "tfxSections", "tfxAtlas", "tfxAtlasInfo", "tfxDepthA", "tfxRecordData");
         for (int i = 0; i < names.size(); i++) {
             TEXTURES.put(names.get(i), FIRST + i);
         }
@@ -32,6 +36,23 @@ public final class Units {
     }
 
     private Units() {
+    }
+
+    /** GLSL 4.10 cannot name the units and the block's place in the shader itself, so each new program is told here. */
+    public static void connect(int program) {
+        if (!TraceFX.PLAIN || program <= 0) {
+            return;
+        }
+        TEXTURES.forEach((name, unit) -> {
+            int location = glGetUniformLocation(program, name);
+            if (location >= 0) {
+                glProgramUniform1i(program, location, unit);
+            }
+        });
+        int block = glGetUniformBlockIndex(program, "TraceFxFrame");
+        if (block != GL_INVALID_INDEX) {
+            glUniformBlockBinding(program, block, FrameUniforms.BINDING);
+        }
     }
 
     public static int texture(String name) {

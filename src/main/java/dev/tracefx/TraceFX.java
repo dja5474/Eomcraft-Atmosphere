@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -41,6 +42,11 @@ public final class TraceFX {
     public static final boolean DUMP = Boolean.getBoolean("tracefx.dump");
     /** Development only: everything that moves by itself stands still, to compare pictures. */
     static final boolean FROZEN = Boolean.getBoolean("tracefx.freeze");
+    /**
+     * For macOS, whose OpenGL ends at 4.1: no compute shaders, storage buffers or fixed units in the shaders. Trace's own
+     * ways without compute are used where it has them, the rest stays off. -Dtracefx.plain=true does the same elsewhere.
+     */
+    public static final boolean PLAIN = Minecraft.ON_OSX || Boolean.getBoolean("tracefx.plain");
     private static final String TEST = System.getProperty("tracefx.autotest", "");
     private static final KeyMapping TOGGLE = new KeyMapping("key.eomcraft_atmosphere.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.eomcraft_atmosphere");
     private static final KeyMapping SETTINGS = new KeyMapping("key.eomcraft_atmosphere.settings", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, "key.categories.eomcraft_atmosphere");
@@ -176,8 +182,6 @@ public final class TraceFX {
         if (!checked) {
             if (loaded("embeddium") || loaded("rubidium")) {
                 problem = "eomcraft_atmosphere.problem.embeddium";
-            } else if (Minecraft.ON_OSX) {
-                problem = "eomcraft_atmosphere.problem.mac";
             } else {
                 try {
                     problem = Pipeline.driverProblem();
@@ -209,17 +213,22 @@ public final class TraceFX {
             return;
         }
         StringBuilder out = new StringBuilder();
+        int samplers = 0;
         int count = org.lwjgl.opengl.GL20C.glGetProgrami(program, org.lwjgl.opengl.GL20C.GL_ACTIVE_UNIFORMS);
         for (int i = 0; i < count; i++) {
             java.nio.IntBuffer stackSize = org.lwjgl.BufferUtils.createIntBuffer(1);
             java.nio.IntBuffer stackType = org.lwjgl.BufferUtils.createIntBuffer(1);
             String uniform = org.lwjgl.opengl.GL20C.glGetActiveUniform(program, i, stackSize, stackType);
             int location = org.lwjgl.opengl.GL20C.glGetUniformLocation(program, uniform);
+            // sampler2D, sampler3D, usampler2D, usampler3D
+            if (List.of(0x8B5E, 0x8B5F, 0x8DD2, 0x8DD3).contains(stackType.get(0))) {
+                samplers++;
+            }
             if (location >= 0 && !Units.TEXTURES.containsKey(uniform) && !Units.IMAGES.containsKey(uniform)) {
                 out.append(' ').append(uniform);
             }
         }
-        LOG.info("UNIFORMS {}:{}", name, out);
+        LOG.info("UNIFORMS {}:{} textures {}", name, out, samplers);
     }
 
     static void failCollected() {

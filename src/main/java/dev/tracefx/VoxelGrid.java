@@ -81,6 +81,10 @@ public final class VoxelGrid {
     private final RandomSource random = RandomSource.create(42L);
     private final Tex voxels = Tex.create3D(GL_R32UI, SX * 16, SY * 16, SZ * 16, false);
     private final Tex sections = Tex.create3D(GL_R8UI, SX, SY, SZ, false);
+    /** Without storage buffers the records lie in a texture: four texels each, a fixed number to a row. */
+    private static final int RECORDS_PER_ROW = 256;
+    private final Tex recordTexture = TraceFX.PLAIN
+            ? Tex.create2D(GL_RGBA32UI, RECORDS_PER_ROW * RECORD_INTS / 4, (MAX_RECORDS + 1) / RECORDS_PER_ROW, false) : null;
     private final IntBuffer upload = MemoryUtil.memAllocInt(4096);
     private final ByteBuffer flag = MemoryUtil.memAlloc(4);
     private final int[] order;
@@ -119,6 +123,11 @@ public final class VoxelGrid {
 
     public Tex sections() {
         return sections;
+    }
+
+    /** The block shapes as a texture, or null where they are in a storage buffer. */
+    public Tex records() {
+        return recordTexture;
     }
 
     /** Changes whenever any block in the grid changed. */
@@ -412,6 +421,20 @@ public final class VoxelGrid {
     }
 
     private void uploadRecords() {
+        if (recordTexture != null) {
+            if (uploadedRecords < recordCount) {
+                // Whole rows, the buffer is always a multiple of one.
+                int from = uploadedRecords / RECORDS_PER_ROW;
+                int to = (recordCount + RECORDS_PER_ROW - 1) / RECORDS_PER_ROW;
+                Pipeline.STATE.units();
+                glBindTexture(GL_TEXTURE_2D, recordTexture.id);
+                recordData.position(from * RECORDS_PER_ROW * RECORD_INTS).limit(to * RECORDS_PER_ROW * RECORD_INTS);
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, from, recordTexture.width, to - from, GL_RGBA_INTEGER, GL_UNSIGNED_INT, recordData);
+                recordData.clear();
+                uploadedRecords = recordCount;
+            }
+            return;
+        }
         if (buffer == 0) {
             buffer = glGenBuffers();
             uploadedRecords = 0;
@@ -433,6 +456,9 @@ public final class VoxelGrid {
     public void delete() {
         voxels.delete();
         sections.delete();
+        if (recordTexture != null) {
+            recordTexture.delete();
+        }
         MemoryUtil.memFree(upload);
         MemoryUtil.memFree(flag);
         MemoryUtil.memFree(recordData);

@@ -143,7 +143,7 @@ public final class FrameUniforms {
     }
 
     static String block(boolean end) {
-        StringBuilder out = new StringBuilder("layout(std140, binding = " + BINDING + ") uniform TraceFxFrame {\n");
+        StringBuilder out = new StringBuilder((TraceFX.PLAIN ? "layout(std140)" : "layout(std140, binding = " + BINDING + ")") + " uniform TraceFxFrame {\n");
         for (String field : FIELDS) {
             String name = field.trim();
             // Trace declares these two as constants in the End.

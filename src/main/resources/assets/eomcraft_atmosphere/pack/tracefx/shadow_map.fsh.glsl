@@ -161,9 +161,9 @@ void main() {
             continue;
         }
         uint index = texelFetch(tfxVoxels, block & (TFX_GRID - 1), 0).r & 0xFFFFu;
-        if (index != 0u && TfxCasts(tfxRecords[index].head)) {
+        if (index != 0u && TfxCasts(TfxRecordHead(index))) {
             vec4 texel;
-            float hit = TfxHit(tfxRecords[index], start + dir * t - vec3(cell), dir, inverse, texel);
+            float hit = TfxHit(TfxGetRecord(index), start + dir * t - vec3(cell), dir, inverse, texel);
             if (hit >= 0.0) {
                 float depth = ShadowDistortion(vec3(0.0, 0.0, (t + hit) / total * 2.0 - 1.0)).z * 0.5 + 0.5;
 #ifdef TFX_COLOR_PASS

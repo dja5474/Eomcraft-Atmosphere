@@ -19,6 +19,6 @@ abstract class SodiumChunkRendererMixin {
 
     @Inject(method = "createShader", at = @At("RETURN"))
     private void tracefx$done(String path, @Coerce Object options, CallbackInfoReturnable<?> cir) {
-        SodiumShaders.endLayer();
+        SodiumShaders.endLayer(cir.getReturnValue());
     }
 }

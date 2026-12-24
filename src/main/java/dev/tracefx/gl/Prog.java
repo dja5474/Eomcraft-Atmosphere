@@ -5,6 +5,7 @@ import static org.lwjgl.opengl.GL42C.*;
 import static org.lwjgl.opengl.GL43C.*;
 
 import dev.tracefx.TraceFX;
+import dev.tracefx.Units;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import org.joml.Matrix4f;
 
@@ -70,6 +71,7 @@ public final class Prog {
             glDeleteProgram(id);
             throw new IllegalStateException("Shader " + name + " does not link:\n" + log);
         }
+        Units.connect(id);
         TraceFX.check(name, id);
         return new Prog(id);
     }
