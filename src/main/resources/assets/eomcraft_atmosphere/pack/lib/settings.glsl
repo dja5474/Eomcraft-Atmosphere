@@ -144,6 +144,7 @@ const float sunPathRotation = -40.0; // [-60.0 -50.0 -40.0 -30.0 -20.0 -10.0 0.0
 #define CAVE_DUST_AMOUNT 1.00 // [0.10 0.25 0.50 0.75 1.00]
 #define RAIN_WETNESS
 #define WAVING_PLANTS
+#define WAVING_LEAVES_ONLY
 #define WAVING_STYLE 0 // [0 1]
 #define WAVING_STRENGTH 1.00 // [0.25 0.50 0.75 1.00 1.25 1.50 2.00]
 //#define WAVING_TOUCH

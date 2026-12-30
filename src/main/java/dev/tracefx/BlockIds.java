@@ -46,7 +46,7 @@ public final class BlockIds {
     /** Atlas pixels per texel of the lookup texture. */
     private static final int CELL = 4;
 
-    private record Vote(int id, int emission, boolean owner) {
+    private record Vote(int id, int emission, boolean owner, boolean solid) {
     }
 
     private static final class SpriteInfo {
@@ -56,6 +56,7 @@ public final class BlockIds {
         int otherEmission = 15;
         boolean owned;
         boolean seen;
+        boolean solid;
 
         void add(Vote vote) {
             if (vote.owner) {
@@ -63,6 +64,7 @@ public final class BlockIds {
                 ownerEmission = Math.min(ownerEmission, vote.emission);
                 owned = true;
             } else {
+                solid |= vote.solid;
                 otherId = seen ? merge(otherId, vote.id) : vote.id;
                 otherEmission = Math.min(otherEmission, vote.emission);
                 seen = true;
@@ -82,7 +84,8 @@ public final class BlockIds {
         }
 
         int id() {
-            return owned ? ownerId : Math.max(otherId, 0);
+            // A full block without a number that borrows the texture of a plant would sway along.
+            return owned ? ownerId : solid && isFoliage(otherId) ? 0 : Math.max(otherId, 0);
         }
 
         int emission() {
@@ -212,7 +215,7 @@ public final class BlockIds {
                     ResourceLocation name = sprite.contents().name();
                     String path = name.getPath().substring(name.getPath().lastIndexOf('/') + 1);
                     boolean owner = name.getNamespace().equals(key.getNamespace()) && path.startsWith(key.getPath());
-                    sprites.computeIfAbsent(sprite, s -> new SpriteInfo()).add(new Vote(id, emission, owner));
+                    sprites.computeIfAbsent(sprite, s -> new SpriteInfo()).add(new Vote(id, emission, owner, id == 0 && state.canOcclude()));
                 }
             }
         }

@@ -35,6 +35,8 @@ import org.slf4j.LoggerFactory;
 public final class TraceFX {
     public static final String ID = "eomcraft_atmosphere";
     public static final Logger LOG = LoggerFactory.getLogger("Eomcraft Atmosphere");
+    /** The mod Chunks Fade In, which only works on Sodium's chunks. */
+    public static final boolean CHUNK_FADE = loaded("chunksfadein");
     public static final boolean SODIUM = loaded("embeddium") || loaded("rubidium");
     public static final boolean DUMP = Boolean.getBoolean("tracefx.dump");
     /** Development only: everything that moves by itself stands still, to compare pictures. */

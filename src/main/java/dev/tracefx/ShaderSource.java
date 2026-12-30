@@ -86,6 +86,13 @@ public final class ShaderSource {
         return out.toString();
     }
 
+    /** A single file, to append to a shader. */
+    static String part(String path) {
+        StringBuilder out = new StringBuilder();
+        include(path, out, 0);
+        return out.toString();
+    }
+
     /** Renames Trace's main function, so that another one can prepare its inputs and call it. */
     static String renameMain(String source) {
         // The one of the file placed in front, when it has one, comes first and stays.

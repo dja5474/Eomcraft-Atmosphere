@@ -5,10 +5,12 @@ uniform usampler2D tfxAtlasInfo;
 
 vec2 mc_Entity = vec2(0.0);
 vec4 at_midBlock = vec4(0.0);
+// From a corner to the middle of its face, in pixels of the atlas. Corners lie on the border to the next texture.
+vec2 tfxInward = vec2(0.0);
 
 void TfxLookupBlock(vec2 uv, vec3 normal, vec3 player) {
     ivec2 size = textureSize(tfxAtlasInfo, 0);
-    uvec4 info = texelFetch(tfxAtlasInfo, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0);
+    uvec4 info = texelFetch(tfxAtlasInfo, clamp(ivec2(floor(uv * vec2(size) + tfxInward * 0.25)), ivec2(0), size - 1), 0);
     float id = float(info.r & 255u);
     id = id > 0.0 ? id + 9999.0 : 0.0;
     vec2 inSprite = vec2(1.0);
