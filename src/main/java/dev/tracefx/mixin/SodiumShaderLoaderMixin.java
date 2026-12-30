@@ -1,21 +1,22 @@
 package dev.tracefx.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.tracefx.SodiumShaders;
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+/**
+ * Comes before other mods, such as Chunks Fade In, which add their parts to the source. It must not end the method, or
+ * theirs would never run.
+ */
 @Pseudo
-@Mixin(targets = "net.caffeinemc.mods.sodium.client.gl.shader.ShaderLoader", remap = false)
+@Mixin(priority = 500, targets = "net.caffeinemc.mods.sodium.client.gl.shader.ShaderLoader", remap = false)
 abstract class SodiumShaderLoaderMixin {
-    @Inject(method = "getShaderSource", at = @At("RETURN"), cancellable = true)
-    private static void tracefx$source(ResourceLocation name, CallbackInfoReturnable<String> cir) {
+    @ModifyReturnValue(method = "getShaderSource", at = @At("RETURN"))
+    private static String tracefx$source(String original, ResourceLocation name) {
         String source = SodiumShaders.replace(name);
-        if (source != null) {
-            cir.setReturnValue(source);
-        }
+        return source != null ? source : original;
     }
 }

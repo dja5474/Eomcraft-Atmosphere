@@ -62,7 +62,8 @@ public final class SodiumShaders {
             source = ShaderSource.patch(source, "mod(floor(blockCenter.xz), 1024.0)", "mod(blockCenter.xz, 1024.0)");
             source = ShaderSource.patch(source, "0.4 * WaveHash(ground)", "0.4 * WaveNoise(ground / 3.0)");
         }
-        return ShaderSource.VERSION + IMPORTS + ShaderSource.renameMain(source);
+        return ShaderSource.VERSION + IMPORTS + ShaderSource.renameMain(source)
+                + (TraceFX.CHUNK_FADE ? ShaderSource.part("/tracefx/chunk_fade.vsh.glsl") : "") + ShaderSource.part("/tracefx/sodium_main.vsh.glsl");
     }
 
     private static String fragment(boolean end) {
@@ -96,7 +97,22 @@ public final class SodiumShaders {
                     """;
         }
         source = ShaderSource.patch(source, "texture(gtexture, texcoord)", "TfxBlockTexture(gtexture, texcoord)");
-        return ShaderSource.VERSION + ShaderSource.renameMain(source) + "\nvoid main() {\n" + main
-                + "    tfx_traceMain();\n    color = TfxKeepUniforms(color);\n}\n";
+        String fade = "";
+        String after = "";
+        if (TraceFX.CHUNK_FADE) {
+            fade = ShaderSource.part("/tracefx/chunk_fade.fsh.glsl");
+            main = "    float share = TfxChunkShare();\n" + main;
+            // Water has a pass of its own later that knows no half water, so it comes in pixel by pixel.
+            after = translucent ? "    if (share < TfxFadeThreshold()) discard;\n" : """
+                        if (share < 0.999) {
+                            // The haze of the air lies on all of the land, so the first bit comes in pixel by pixel too.
+                            if (share < 0.25 * TfxFadeThreshold()) discard;
+                            color.rgb = mix(texelFetch(tfxSky, ivec2(gl_FragCoord.xy), 0).rgb, color.rgb, share);
+                            foliageMask.a = 112.0 / 255.0;
+                        }
+                    """;
+        }
+        return ShaderSource.VERSION + ShaderSource.renameMain(source) + fade + "\nvoid main() {\n" + main
+                + "    tfx_traceMain();\n    color = TfxKeepUniforms(color);\n" + after + "}\n";
     }
 }

@@ -53,6 +53,9 @@ int WaveKind(float id) {
     if (IsLeavesId(id)) {
         return WAVE_LEAVES;
     }
+#ifdef WAVING_LEAVES_ONLY
+    return WAVE_NONE;
+#endif
     if (id == 10004.0 || !IsPlantId(id)) {
         return WAVE_NONE;
     }

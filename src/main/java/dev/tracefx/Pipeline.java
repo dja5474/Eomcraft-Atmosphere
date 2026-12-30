@@ -98,6 +98,7 @@ public final class Pipeline {
     private RenderTarget target;
     private boolean captured;
     private boolean translucentPending;
+    private boolean skyCopied;
     /** The game's own rain and snow were drawn into their own texture this frame. */
     private boolean weatherDrawn;
     private boolean weatherOpen;
@@ -355,6 +356,12 @@ public final class Pipeline {
         if (!drawing() || phase == Phase.SHADOW) {
             return;
         }
+        if (start && !translucent && TraceFX.CHUNK_FADE && !instance.skyCopied) {
+            instance.skyCopied = true;
+            STATE.save();
+            instance.copySky();
+            STATE.restore();
+        }
         if (start && translucent && instance.translucentPending) {
             Measure.mark("depth");
             STATE.save();
@@ -577,6 +584,9 @@ public final class Pipeline {
             textures.put(name, cleared(Tex.create2D(format, w, h, true)));
             spare.put(name, cleared(Tex.create2D(format, w, h, true)));
         }
+        if (TraceFX.CHUNK_FADE) {
+            textures.put("tfxSky", Tex.create2D(GL_RGBA16F, w, h, false));
+        }
         textures.put("weather", Tex.create2D(GL_RGBA8, w, h, false));
         textures.put("colortex3", Tex.create2D(GL_RGBA8, w, h, true));
         textures.put("colortex14", Tex.create2D(hdr ? GL_RGBA8 : GL_RGBA16F, w, h, true));
@@ -596,7 +606,7 @@ public final class Pipeline {
     }
 
     private static final List<String> SCREEN_SIZED = List.of("colortex0", "colortex2", "colortex12", "colortex3", "colortex14",
-            "colortex9", "colortex11", "colortex15", "shaftHistorySampler", "depthtex0", "depthtex1", "weather");
+            "colortex9", "colortex11", "colortex15", "shaftHistorySampler", "depthtex0", "depthtex1", "weather", "tfxSky");
 
     private void releaseTargets() {
         framebuffers.values().forEach(org.lwjgl.opengl.GL30C::glDeleteFramebuffers);
@@ -726,6 +736,7 @@ public final class Pipeline {
         drawBuffers(1);
         outputs = 1;
         translucentPending = false;
+        skyCopied = false;
         weatherDrawn = false;
         STATE.restore();
         // The game binds its framebuffer before this, but not necessarily through the call we listen to.
@@ -864,6 +875,15 @@ public final class Pipeline {
             translucentPending = false;
             copyMainDepth("depthtex1");
         }
+    }
+
+    /** What new chunks fade in from, see chunk_fade.fsh.glsl. */
+    private void copySky() {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, target.frameBufferId);
+        glActiveTexture(GL_TEXTURE0 + Units.texture("tfxSky"));
+        glBindTexture(GL_TEXTURE_2D, textures.get("tfxSky").id);
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        glActiveTexture(GL_TEXTURE0);
     }
 
     private void copyMainDepth(String name) {
