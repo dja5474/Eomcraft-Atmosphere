@@ -611,7 +611,7 @@ option.SMAA_SEARCH_DISTANCE=SMAA Search Distance
 option.SMAA_SEARCH_DISTANCE.comment=How far, in pixels, SMAA follows an edge
 
 screen.SCREEN_EFFECTS=Weather, lava and portals
-screen.SCREEN_EFFECTS.comment=These also work with the shaders off or with an Iris shader pack
+screen.SCREEN_EFFECTS.comment=These also work with the shaders off or with an Oculus shader pack
 option.FX_RAIN=Custom Rain
 option.FX_RAIN.comment=Rain and snow that stop at roofs, with splashes, in front of the clouds. Replaces vanilla rain
 option.FX_RAIN_AMOUNT=Rain Amount
@@ -633,7 +633,7 @@ option.FX_LAVA_PARTICLES.comment=Bubbles that burst on lava, and rings that run 
 option.FX_LAVA_PARTICLES_AMOUNT=Lava Particle Amount
 option.FX_LAVA_PARTICLES_AMOUNT.comment=How many bubbles and rings there are
 option.FX_END_SKY=End Sky
-option.FX_END_SKY.comment=Nebulas, stars and a black hole above the End. Iris shader packs keep their own sky
+option.FX_END_SKY.comment=Nebulas, stars and a black hole above the End. Oculus shader packs keep their own sky
 option.FX_END_DUST=End Dust
 option.FX_END_DUST.comment=Glowing motes that drift and sparkle in the air of the End
 option.FX_END_DUST_AMOUNT=End Dust Amount

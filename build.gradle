@@ -1,32 +1,31 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.151'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.151'
 }
 version = mod_version
 group = 'dev.tracefx'
-base { archivesName = "eomcraft-atmosphere-neoforge-${minecraft_version}" }
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-repositories {
-    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
-}
-neoForge {
-    version = neo_version
+base { archivesName = "eomcraft-atmosphere-forge-${minecraft_version}" }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
     runs {
         client {
             client()
             gameDirectory = file('run')
-            systemProperty 'tracefx.autotest', System.getProperty('autotest', '')
-            if (System.getProperty('dump')) systemProperty 'tracefx.dump', 'true'
         }
     }
     mods { eomcraft_atmosphere { sourceSet sourceSets.main } }
 }
+mixin {
+    add sourceSets.main, 'eomcraft_atmosphere.refmap.json'
+    config 'eomcraft_atmosphere.mixins.json'
+}
 dependencies {
-    if (System.getProperty('sodium')) runtimeOnly "maven.modrinth:sodium:${System.getProperty('sodium')}"
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 processResources {
     inputs.property 'version', mod_version
-    filesMatching('META-INF/neoforge.mods.toml') { expand version: mod_version }
+    filesMatching('META-INF/mods.toml') { expand version: mod_version }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
@@ -38,4 +37,7 @@ tasks.register('writeLaunch') {
         new File(buildDir, 'launch.txt').text = '-cp\n"' + sourceSets.main.runtimeClasspath.asPath + '"\n' + run.jvmArgumentProviders.collectMany { it.asArguments() }.join('\n')
     }
 }
-jar { from('LICENSE', 'THIRD-PARTY-LICENSES.txt', 'CREDITS.txt') }
+jar {
+    from('LICENSE', 'THIRD-PARTY-LICENSES.txt', 'CREDITS.txt')
+    manifest.attributes 'MixinConfigs': 'eomcraft_atmosphere.mixins.json'
+}

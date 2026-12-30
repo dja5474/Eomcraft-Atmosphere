@@ -1,7 +1,7 @@
 package dev.tracefx.mixin;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.tracefx.Pipeline;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,12 +14,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(GameRenderer.class)
 abstract class GameRendererMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))
-    private void tracefx$begin(DeltaTracker delta, CallbackInfo ci) {
+    private void tracefx$begin(float partial, long nanos, PoseStack pose, CallbackInfo ci) {
         Pipeline.begin();
     }
 
     @Inject(method = "renderLevel", at = @At("TAIL"))
-    private void tracefx$finish(DeltaTracker delta, CallbackInfo ci) {
+    private void tracefx$finish(float partial, long nanos, PoseStack pose, CallbackInfo ci) {
         Pipeline.finish();
     }
 

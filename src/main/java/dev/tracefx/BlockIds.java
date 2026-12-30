@@ -138,7 +138,7 @@ public final class BlockIds {
             ids = parseBlocks();
             itemIds = parseItems();
             TextureAtlas atlas = (TextureAtlas) Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
-            TextureAtlasSprite any = atlas.getSprite(ResourceLocation.withDefaultNamespace("block/stone"));
+            TextureAtlasSprite any = atlas.getSprite(new ResourceLocation("block/stone"));
             // A sprite knows its pixel position and its share of the atlas, which gives the atlas size.
             width = Math.round(any.contents().width() / (any.getU1() - any.getU0()));
             height = Math.round(any.contents().height() / (any.getV1() - any.getV0()));
@@ -221,10 +221,10 @@ public final class BlockIds {
         ByteBuffer out = MemoryUtil.memCalloc(w * h * 8);
         sprites.forEach((sprite, info) -> write(out, w, h, sprite, info.id(), info.emission()));
         for (String name : List.of("block/water_still", "block/water_flow", "block/water_overlay")) {
-            write(out, w, h, atlas.getSprite(ResourceLocation.withDefaultNamespace(name)), WATER, 0);
+            write(out, w, h, atlas.getSprite(new ResourceLocation(name)), WATER, 0);
         }
         for (String name : List.of("block/lava_still", "block/lava_flow")) {
-            write(out, w, h, atlas.getSprite(ResourceLocation.withDefaultNamespace(name)), LAVA, 15);
+            write(out, w, h, atlas.getSprite(new ResourceLocation(name)), LAVA, 15);
         }
         return out;
     }
@@ -298,8 +298,8 @@ public final class BlockIds {
             while (parts.get(parts.size() - 1).contains("=")) {
                 properties.add(parts.remove(parts.size() - 1));
             }
-            ResourceLocation key = parts.size() > 1 ? ResourceLocation.fromNamespaceAndPath(parts.get(0), parts.get(1))
-                    : ResourceLocation.withDefaultNamespace(parts.get(0));
+            ResourceLocation key = parts.size() > 1 ? new ResourceLocation(parts.get(0), parts.get(1))
+                    : new ResourceLocation(parts.get(0));
             BuiltInRegistries.BLOCK.getOptional(key).ifPresent(block -> {
                 for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                     if (properties.stream().allMatch(p -> matches(state, p))) {
@@ -309,7 +309,7 @@ public final class BlockIds {
             });
         }));
         entries.forEach((id, names) -> names.stream().filter(name -> name.startsWith("%")).forEach(name -> {
-            TagKey<Block> tag = TagKey.create(Registries.BLOCK, ResourceLocation.parse(name.substring(1)));
+            TagKey<Block> tag = TagKey.create(Registries.BLOCK, new ResourceLocation(name.substring(1)));
             BuiltInRegistries.BLOCK.getTag(tag).ifPresent(holders -> holders.forEach(holder -> {
                 for (BlockState state : holder.value().getStateDefinition().getPossibleStates()) {
                     out.putIfAbsent(state, id.intValue());
@@ -332,7 +332,7 @@ public final class BlockIds {
     private static Map<Item, Integer> parseItems() {
         Map<Item, Integer> out = new HashMap<>();
         parse("/item.properties", "item.").forEach((id, names) -> names.forEach(name ->
-                BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(name)).ifPresent(item -> out.put(item, id))));
+                BuiltInRegistries.ITEM.getOptional(new ResourceLocation(name)).ifPresent(item -> out.put(item, id))));
         return out;
     }
 }

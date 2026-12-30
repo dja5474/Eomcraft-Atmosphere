@@ -5,28 +5,33 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 /** The settings, in the same pages as the options of the shader pack. Changes take effect with "Apply" or on closing. */
-public final class OptionsScreen extends OptionsSubScreen {
+public final class OptionsScreen extends Screen {
     private static Map<String, String> applied;
+    private final Screen lastScreen;
     private final String page;
+    private Rows list;
 
     public OptionsScreen(Screen parent) {
         this(parent, "");
     }
 
     OptionsScreen(Screen parent, String page) {
-        super(parent, Minecraft.getInstance().options, page.isEmpty() ? Component.translatable("eomcraft_atmosphere.settings") : OptionNames.page(page));
+        super(page.isEmpty() ? Component.translatable("eomcraft_atmosphere.settings") : OptionNames.page(page));
+        lastScreen = parent;
         this.page = page;
         if (page.isEmpty()) {
             applied = Options.snapshot();
@@ -34,7 +39,22 @@ public final class OptionsScreen extends OptionsSubScreen {
     }
 
     @Override
-    protected void addOptions() {
+    protected void init() {
+        double scroll = list == null ? 0.0 : list.getScrollAmount();
+        list = addRenderableWidget(new Rows());
+        addOptions();
+        list.setScrollAmount(scroll);
+        addFooter();
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+        renderBackground(graphics);
+        super.render(graphics, mouseX, mouseY, partial);
+        graphics.drawCenteredString(font, title, width / 2, 12, 0xFFFFFF);
+    }
+
+    private void addOptions() {
         List<AbstractWidget> widgets = new ArrayList<>();
         if (page.isEmpty()) {
             widgets.add(CycleButton.onOffBuilder(Options.enabled()).create(0, 0, 150, 20, Component.translatable("eomcraft_atmosphere.enabled"),
@@ -74,9 +94,11 @@ public final class OptionsScreen extends OptionsSubScreen {
                 widgets.add(widget(Options.option(entry)));
             }
         }
-        list.addSmall(widgets);
+        for (int i = 0; i < widgets.size(); i += 2) {
+            list.add(widgets.get(i), i + 1 < widgets.size() ? widgets.get(i + 1) : null);
+        }
         if (page.isEmpty() && TraceFX.notice() != null) {
-            list.addSmall(new net.minecraft.client.gui.components.StringWidget(310, 20,
+            list.add(new net.minecraft.client.gui.components.StringWidget(310, 20,
                     Component.translatable(TraceFX.notice()), font), null);
         }
     }
@@ -99,10 +121,10 @@ public final class OptionsScreen extends OptionsSubScreen {
         return widget;
     }
 
-    @Override
-    protected void addFooter() {
-        LinearLayout row = layout.addToFooter(LinearLayout.horizontal().spacing(8));
-        row.addChild(Button.builder(Component.translatable("eomcraft_atmosphere.reset"), button -> {
+    private void addFooter() {
+        int x = width / 2 - 155;
+        int y = height - 27;
+        addRenderableWidget(Button.builder(Component.translatable("eomcraft_atmosphere.reset"), button -> {
             if (page.isEmpty()) {
                 Options.reset();
             } else {
@@ -113,9 +135,9 @@ public final class OptionsScreen extends OptionsSubScreen {
                 }
             }
             minecraft.setScreen(page.isEmpty() ? copy() : new OptionsScreen(lastScreen, page));
-        }).width(98).build());
-        row.addChild(Button.builder(Component.translatable("eomcraft_atmosphere.apply"), button -> applyChanges()).width(98).build());
-        row.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).width(98).build());
+        }).bounds(x, y, 98, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("eomcraft_atmosphere.apply"), button -> applyChanges()).bounds(x + 106, y, 98, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).bounds(x + 212, y, 98, 20).build());
     }
 
     /** The first page again, without forgetting which settings are in use. */
@@ -174,6 +196,54 @@ public final class OptionsScreen extends OptionsSubScreen {
         @Override
         protected void applyValue() {
             change.accept(selected());
+        }
+    }
+
+    /** Two settings side by side. */
+    private final class Rows extends ContainerObjectSelectionList<Row> {
+        Rows() {
+            super(OptionsScreen.this.minecraft, OptionsScreen.this.width, OptionsScreen.this.height, 32, OptionsScreen.this.height - 34, 25);
+        }
+
+        void add(AbstractWidget left, AbstractWidget right) {
+            addEntry(new Row(right == null ? List.of(left) : List.of(left, right)));
+        }
+
+        @Override
+        public int getRowWidth() {
+            return 310;
+        }
+
+        @Override
+        protected int getScrollbarPosition() {
+            return width / 2 + 164;
+        }
+    }
+
+    private static final class Row extends ContainerObjectSelectionList.Entry<Row> {
+        private final List<AbstractWidget> widgets;
+
+        Row(List<AbstractWidget> widgets) {
+            this.widgets = widgets;
+        }
+
+        @Override
+        public void render(GuiGraphics graphics, int index, int top, int left, int width, int height, int mouseX, int mouseY,
+                           boolean hovered, float partial) {
+            for (int i = 0; i < widgets.size(); i++) {
+                widgets.get(i).setPosition(left + i * 160, top);
+                widgets.get(i).render(graphics, mouseX, mouseY, partial);
+            }
+        }
+
+        @Override
+        public List<? extends GuiEventListener> children() {
+            return widgets;
+        }
+
+        @Override
+        public List<? extends NarratableEntry> narratables() {
+            return widgets;
         }
     }
 }

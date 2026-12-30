@@ -13,7 +13,6 @@ import static org.lwjgl.opengl.GL33C.*;
 import com.mojang.blaze3d.platform.GlStateManager;
 import dev.tracefx.IrisCompat;
 import dev.tracefx.TraceFX;
-import net.neoforged.neoforge.client.GlStateBackup;
 
 /**
  * Remembers the raw GL state before our passes and puts it back afterwards, so the caches of the game and of other
@@ -28,7 +27,7 @@ public final class GlState {
     private final int[] samplers = new int[UNITS];
     private final int[] viewport = new int[4];
     private final int[] unpack = new int[6];
-    private final GlStateBackup game = new GlStateBackup();
+    private final GameState game = new GameState();
     private int tex3d;
     private int program;
     private int activeUnit;
@@ -50,7 +49,7 @@ public final class GlState {
             ask(game);
             activeUnit = glGetInteger(GL_ACTIVE_TEXTURE);
         } else {
-            GlStateManager._backupGlState(game);
+            game.read();
             activeUnit = GlStateManager._getActiveTexture();
             if (TraceFX.DUMP) {
                 compare();
@@ -128,7 +127,7 @@ public final class GlState {
         return drawFbo;
     }
 
-    private static void ask(GlStateBackup out) {
+    private static void ask(GameState out) {
         int[] mask = new int[4];
         glGetIntegerv(GL_COLOR_WRITEMASK, mask);
         out.colorMaskRed = mask[0] != 0;
@@ -149,7 +148,7 @@ public final class GlState {
 
     /** Development only: is what the game believes also what the driver says? */
     private void compare() {
-        GlStateBackup real = new GlStateBackup();
+        GameState real = new GameState();
         ask(real);
         String believed = describe(game, activeUnit);
         String actual = describe(real, glGetInteger(GL_ACTIVE_TEXTURE));
@@ -158,7 +157,7 @@ public final class GlState {
         }
     }
 
-    private static String describe(GlStateBackup s, int unit) {
+    private static String describe(GameState s, int unit) {
         return "mask " + s.colorMaskRed + s.colorMaskGreen + s.colorMaskBlue + s.colorMaskAlpha + " blend " + s.blendEnabled + " "
                 + s.blendSrcRgb + " " + s.blendDestRgb + " " + s.blendSrcAlpha + " " + s.blendDestAlpha + " depth " + s.depthEnabled
                 + s.depthMask + s.depthFunc + " cull " + s.cullEnabled + " scissor " + s.scissorEnabled + " unit " + unit;

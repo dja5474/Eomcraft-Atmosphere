@@ -4,9 +4,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
-/** Trace's chunk shaders in the form Sodium expects. Sodium builds its shaders anew whenever the chunks are reloaded. */
+/** Trace's chunk shaders in the form Sodium expects, or rather Embeddium and Rubidium, its versions for Forge. Sodium builds its shaders anew whenever the chunks are reloaded. */
 public final class SodiumShaders {
     private static final String IMPORTS = "#import <sodium:include/chunk_vertex.glsl>\n#import <sodium:include/chunk_matrices.glsl>\n";
+    /** Both descend from Sodium 0.5, but their chunk vertices are packed differently. */
+    private static final String FAMILY = TraceFX.loaded("embeddium") ? "#define TFX_EMBEDDIUM\n" : "#define TFX_RUBIDIUM\n";
     private static boolean inside;
     private static boolean translucent;
     private static boolean discard;
@@ -18,7 +20,7 @@ public final class SodiumShaders {
         inside = false;
         try {
             Object pass = options.getClass().getMethod("pass").invoke(options);
-            translucent = (boolean) pass.getClass().getMethod("isTranslucent").invoke(pass);
+            translucent = (boolean) pass.getClass().getMethod("isReverseOrder").invoke(pass);
             discard = (boolean) pass.getClass().getMethod("supportsFragmentDiscard").invoke(pass);
             inside = true;
         } catch (ReflectiveOperationException e) {
@@ -56,7 +58,7 @@ public final class SodiumShaders {
 
     private static String vertex(boolean end) {
         String path = translucent ? "/program/gbuffers/water.vsh.glsl" : "/program/gbuffers/terrain.vsh.glsl";
-        String source = ShaderSource.body(path, end, "", "/tracefx/sodium.vsh.glsl");
+        String source = ShaderSource.body(path, end, FAMILY, "/tracefx/sodium.vsh.glsl");
         if (!translucent && Options.on("WAVING_PLANTS")) {
             // Without a normal the block under a corner is not certain, so neighbors have to move alike.
             source = ShaderSource.patch(source, "mod(floor(blockCenter.xz), 1024.0)", "mod(blockCenter.xz, 1024.0)");

@@ -15,7 +15,7 @@ abstract class NetherPortalBlockMixin extends Block {
     }
 
     @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         return Effects.hidesPortals() ? RenderShape.INVISIBLE : super.getRenderShape(state);
     }
 }

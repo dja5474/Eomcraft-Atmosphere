@@ -65,7 +65,7 @@ final class AutoTest {
             }
             if (script.get(0).startsWith("world ")) {
                 mc.options.pauseOnLostFocus = false;
-                mc.createWorldOpenFlows().openWorld(script.get(0).substring(6), () -> { });
+                mc.createWorldOpenFlows().loadLevel(mc.screen, script.get(0).substring(6));
                 wait = 20;
                 return;
             }
@@ -73,7 +73,7 @@ final class AutoTest {
             mc.options.pauseOnLostFocus = false;
             mc.createWorldOpenFlows().createFreshLevel("scene",
                     new LevelSettings("test", GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT),
-                    new WorldOptions(Long.parseLong(seed), true, false), WorldPresets::createNormalWorldDimensions, mc.screen);
+                    new WorldOptions(Long.parseLong(seed), true, false), WorldPresets::createNormalWorldDimensions);
             wait = 60;
             return;
         }
@@ -81,7 +81,7 @@ final class AutoTest {
             return;
         }
         if (settling) {
-            quiet = mc.levelRenderer.hasRenderedAllSections() && mc.level.getChunkSource().getLoadedChunksCount() == chunks ? quiet + 1 : 0;
+            quiet = mc.levelRenderer.hasRenderedAllChunks() && mc.level.getChunkSource().getLoadedChunksCount() == chunks ? quiet + 1 : 0;
             chunks = mc.level.getChunkSource().getLoadedChunksCount();
             if (quiet < 25 && ++settled < 600) {
                 return;

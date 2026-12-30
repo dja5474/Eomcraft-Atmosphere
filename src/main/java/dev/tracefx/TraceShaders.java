@@ -151,7 +151,8 @@ public final class TraceShaders {
         if (vertex.contains("#define TFX_OVERLAY") && !vertex.contains("#define HAND_PASS")) {
             json.append(",{\"name\":\"Sampler1\"}");
         }
-        json.append("],\"uniforms\":[");
+        // This version of the game only gives the vertex format its places when the names are listed here.
+        json.append("],\"attributes\":[\"").append(String.join("\",\"", format.getElementAttributeNames())).append("\"],\"uniforms\":[");
         boolean first = true;
         if (vertex.contains("uniform mat4 ModelViewMat;")) {
             for (String matrix : List.of("ModelViewMat", "ProjMat")) {
@@ -174,7 +175,7 @@ public final class TraceShaders {
         TraceFX.dump(unique + ".fsh", fragment);
         TraceShader shader;
         try {
-            shader = new TraceShader(provider, ResourceLocation.fromNamespaceAndPath(TraceFX.ID, unique), format, outputs);
+            shader = new TraceShader(provider, new ResourceLocation(TraceFX.ID, unique), format, outputs);
         } catch (IOException e) {
             if (TraceFX.collect(e)) {
                 return null;

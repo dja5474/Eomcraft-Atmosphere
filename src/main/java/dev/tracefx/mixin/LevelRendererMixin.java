@@ -1,11 +1,9 @@
 package dev.tracefx.mixin;
 
-import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.tracefx.Effects;
 import dev.tracefx.Pipeline;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -19,22 +17,23 @@ import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LevelRenderer.class)
 abstract class LevelRendererMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))
-    private void tracefx$beginLevel(DeltaTracker delta, boolean outline, Camera camera, GameRenderer renderer, LightTexture light,
-                                    Matrix4f view, Matrix4f projection, CallbackInfo ci) {
-        Effects.beginLevel(camera, delta.getGameTimeDeltaPartialTick(false), view, projection);
-        Pipeline.beginLevel(camera, delta.getGameTimeDeltaPartialTick(false), view, projection);
+    private void tracefx$beginLevel(PoseStack pose, float partial, long nanos, boolean outline, Camera camera, GameRenderer renderer,
+                                    LightTexture light, Matrix4f projection, CallbackInfo ci) {
+        Effects.beginLevel(camera, partial, pose.last().pose(), projection);
+        Pipeline.beginLevel(camera, partial, pose.last().pose(), projection);
     }
 
     /** After the check for dimensions with a sky renderer of their own, which stays. */
     @Inject(method = "renderSky", at = @At(value = "INVOKE", target = "Ljava/lang/Runnable;run()V", ordinal = 0), cancellable = true)
-    private void tracefx$sky(Matrix4f view, Matrix4f projection, float partial, Camera camera, boolean foggy, Runnable setupFog,
+    private void tracefx$sky(PoseStack pose, Matrix4f projection, float partial, Camera camera, boolean foggy, Runnable setupFog,
                              CallbackInfo ci) {
-        if (Pipeline.drawSky(camera, partial, view, projection)) {
+        if (Pipeline.drawSky(camera, partial, pose.last().pose(), projection)) {
             ci.cancel();
         }
     }
@@ -60,11 +59,14 @@ abstract class LevelRendererMixin {
         Pipeline.weather(false);
     }
 
-    /** Our rain brings splashes of its own. The smoke of drops on lava and fires stays. */
-    @WrapWithCondition(method = "tickRain", at = @At(value = "INVOKE",
+    /**
+     * Our rain brings splashes of its own. The smoke of drops on lava and fires stays. The splashes are moved out of the
+     * distance in which the game makes particles, which gets along with other mods that change the same call.
+     */
+    @ModifyArg(method = "tickRain", index = 2, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
-    private boolean tracefx$splash(ClientLevel level, ParticleOptions particle, double x, double y, double z, double dx, double dy, double dz) {
-        return particle != ParticleTypes.RAIN || !Effects.replacesWeather();
+    private double tracefx$splash(ParticleOptions particle, double x, double y, double z, double dx, double dy, double dz) {
+        return particle == ParticleTypes.RAIN && Effects.replacesWeather() ? -1.0e6 : y;
     }
 
     @Inject(method = "blockChanged", at = @At("HEAD"))

@@ -165,7 +165,7 @@ public final class FrameState {
             MobEffectInstance effect = living.getEffect(MobEffects.DARKNESS);
             if (effect != null) {
                 float option = mc.options.darknessEffectScale().get().floatValue();
-                darkness = effect.getBlendFactor(living, partial) * option;
+                darkness = effect.getFactorData().map(data -> data.getFactor(living, partial)).orElse(1.0f) * option;
                 darknessLight = max(0.0f, Mth.cos((living.tickCount - partial) * (float) PI * 0.025f) * 0.45f * darkness) * option;
             }
         }
@@ -237,7 +237,7 @@ public final class FrameState {
         float warm = smooth("warm", ramp(temperature - 0.95f, 0.45f) * (1.0f - ramp(rainfall - 0.50f, 0.30f)), 16.0f);
         float cold = smooth("cold", ramp(0.45f - temperature, 0.45f), 16.0f);
         float humid = smooth("humid", ramp(rainfall - 0.65f, 0.30f), 16.0f);
-        boolean swamp = id.endsWith(":swamp") || id.endsWith(":mangrove_swamp") || holder.is(net.neoforged.neoforge.common.Tags.Biomes.IS_SWAMP);
+        boolean swamp = id.endsWith(":swamp") || id.endsWith(":mangrove_swamp") || holder.is(net.minecraftforge.common.Tags.Biomes.IS_SWAMP);
         float swampy = smooth("swamp", swamp ? 1.0f : 0.0f, 16.0f);
         float cherry = smooth("cherry", id.equals("minecraft:cherry_grove") ? 1.0f : 0.0f, 16.0f);
         float jungle = smooth("jungle", holder.is(BiomeTags.IS_JUNGLE) ? 1.0f

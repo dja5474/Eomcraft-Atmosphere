@@ -2,13 +2,14 @@
   "required": true,
   "minVersion": "0.8",
   "package": "dev.tracefx.mixin",
+  "refmap": "eomcraft_atmosphere.refmap.json",
   "plugin": "dev.tracefx.mixin.Plugin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
   "client": [
     "ClientLevelMixin", "EntityRenderDispatcherMixin", "FogRendererMixin", "GameRendererMixin", "GlStateManagerMixin", "GuiMixin", "ScreenEffectRendererMixin",
     "ItemRendererMixin", "LevelRendererAccess", "LevelRendererMixin", "LightTextureAccess", "MinecraftMixin", "NetherPortalBlockMixin",
     "OptionsMixin", "RenderStateShardMixin", "RenderSystemMixin", "ShaderInstanceMixin",
-    "SodiumChunkRendererMixin", "SodiumShaderLoaderMixin", "VeilFirstPersonMixin"
+    "SodiumChunkRendererMixin", "SodiumShaderLoaderMixin"
   ],
   "injectors": {"defaultRequire": 1}
 }

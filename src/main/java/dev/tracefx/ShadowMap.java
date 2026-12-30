@@ -20,7 +20,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.joml.Vector3d;
 
 /**
@@ -168,7 +167,7 @@ public final class ShadowMap {
     }
 
     private static float partial(Entity entity, float partial) {
-        return entity.level().tickRateManager().isEntityFrozen(entity) ? 1.0f : partial;
+        return partial;
     }
 
     /** From the camera. */
@@ -242,9 +241,9 @@ public final class ShadowMap {
         // Shaders without a shadow version keep this projection, which moves everything they draw out of view.
         RenderSystem.backupProjectionMatrix();
         RenderSystem.setProjectionMatrix(new Matrix4f().zero(), VertexSorting.DISTANCE_TO_ORIGIN);
-        Matrix4fStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushMatrix();
-        modelView.identity();
+        PoseStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushPose();
+        modelView.setIdentity();
         RenderSystem.applyModelViewMatrix();
         Phase before = Pipeline.phase();
         Pipeline.setPhase(Phase.SHADOW);
@@ -261,7 +260,7 @@ public final class ShadowMap {
             buffers.endBatch();
         } finally {
             Pipeline.setPhase(before);
-            modelView.popMatrix();
+            modelView.popPose();
             RenderSystem.applyModelViewMatrix();
             RenderSystem.restoreProjectionMatrix();
             dispatcher.setRenderShadow(true);

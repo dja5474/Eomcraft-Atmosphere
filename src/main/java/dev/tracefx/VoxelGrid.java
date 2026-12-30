@@ -30,7 +30,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -348,7 +348,7 @@ public final class VoxelGrid {
             }
         }
         if (sprite == null) {
-            sprite = model.getParticleIcon(net.neoforged.neoforge.client.model.data.ModelData.EMPTY);
+            sprite = model.getParticleIcon(net.minecraftforge.client.model.data.ModelData.EMPTY);
         }
         int record = recordCount++;
         if (recordCount * RECORD_INTS > recordData.capacity()) {

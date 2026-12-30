@@ -23,7 +23,7 @@ public final class ShaderSource {
     public static final String VERSION = TraceFX.PLAIN ? "#version 410 core\n" : "#version 430 core\n";
     private static final String HEADER = """
             #define TRACEFX 1
-            #define MC_VERSION 12101
+            #define MC_VERSION 12001
             #define MC_RENDER_STAGE_SKY 1
             #define MC_RENDER_STAGE_SUN 2
             #define MC_RENDER_STAGE_MOON 3

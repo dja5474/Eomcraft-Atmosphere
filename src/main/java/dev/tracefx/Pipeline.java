@@ -58,8 +58,8 @@ import org.lwjgl.system.MemoryUtil;
 public final class Pipeline {
     static final GlState STATE = new GlState();
     private static final float NO_FOG = 1.0e7f;
-    private static final ResourceLocation SUN = ResourceLocation.withDefaultNamespace("textures/environment/sun.png");
-    private static final ResourceLocation MOON = ResourceLocation.withDefaultNamespace("textures/environment/moon_phases.png");
+    private static final ResourceLocation SUN = new ResourceLocation("textures/environment/sun.png");
+    private static final ResourceLocation MOON = new ResourceLocation("textures/environment/moon_phases.png");
 
     /** The item being drawn when it is one that glows, else 0. */
     public static int currentItem;
@@ -811,8 +811,9 @@ public final class Pipeline {
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
         var modelView = RenderSystem.getModelViewStack();
-        modelView.pushMatrix();
-        modelView.set(path);
+        modelView.pushPose();
+        modelView.setIdentity();
+        modelView.mulPoseMatrix(path);
         RenderSystem.applyModelViewMatrix();
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, clear);
         skyStage = 2;
@@ -823,7 +824,7 @@ public final class Pipeline {
         float v = moon / 4 % 2 / 2.0f;
         quad(MOON, 20.0f, -100.0f, u, v, u + 0.25f, v + 0.5f);
         skyStage = 0;
-        modelView.popMatrix();
+        modelView.popPose();
         RenderSystem.applyModelViewMatrix();
         float stars = mc.level.getStarBrightness(partial) * clear;
         if (stars > 0.0f && !Options.on("NIGHT_SKY")) {
@@ -843,19 +844,20 @@ public final class Pipeline {
     private void quad(ResourceLocation texture, float size, float y, float u0, float v0, float u1, float v1) {
         RenderSystem.setShader(() -> shaders.sky());
         RenderSystem.setShaderTexture(0, texture);
-        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        BufferBuilder builder = Tesselator.getInstance().getBuilder();
+        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         if (y > 0.0f) {
-            builder.addVertex(-size, y, -size).setUv(u0, v0).setColor(-1);
-            builder.addVertex(size, y, -size).setUv(u1, v0).setColor(-1);
-            builder.addVertex(size, y, size).setUv(u1, v1).setColor(-1);
-            builder.addVertex(-size, y, size).setUv(u0, v1).setColor(-1);
+            builder.vertex(-size, y, -size).uv(u0, v0).color(-1).endVertex();
+            builder.vertex(size, y, -size).uv(u1, v0).color(-1).endVertex();
+            builder.vertex(size, y, size).uv(u1, v1).color(-1).endVertex();
+            builder.vertex(-size, y, size).uv(u0, v1).color(-1).endVertex();
         } else {
-            builder.addVertex(-size, y, size).setUv(u1, v1).setColor(-1);
-            builder.addVertex(size, y, size).setUv(u0, v1).setColor(-1);
-            builder.addVertex(size, y, -size).setUv(u0, v0).setColor(-1);
-            builder.addVertex(-size, y, -size).setUv(u1, v0).setColor(-1);
+            builder.vertex(-size, y, size).uv(u1, v1).color(-1).endVertex();
+            builder.vertex(size, y, size).uv(u0, v1).color(-1).endVertex();
+            builder.vertex(size, y, -size).uv(u0, v0).color(-1).endVertex();
+            builder.vertex(-size, y, -size).uv(u1, v0).color(-1).endVertex();
         }
-        BufferUploader.drawWithShader(builder.buildOrThrow());
+        BufferUploader.drawWithShader(builder.end());
     }
 
     /** Keeps the depth of everything behind the water and glass. Raw GL, state saved by the caller. */
