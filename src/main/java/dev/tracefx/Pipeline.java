@@ -78,7 +78,6 @@ public final class Pipeline {
 
     private final Map<String, String> options = Options.pipelineSnapshot();
     private final boolean end;
-    private final boolean hdr = Options.on("HDR");
     private final boolean volumetric = Options.on("ATMOSPHERE_VOLUMETRIC");
     private final boolean froxels = volumetric && Options.on("AIR_FROXELS");
     private final int antialiasing = Options.integer("ANTIALIASING");
@@ -463,10 +462,10 @@ public final class Pipeline {
             compute("storm");
             compute("storm_grains");
         }
-        if (!end && hdr && Options.integer("CLOUD_STYLE") > 0) {
+        if (!end && Options.integer("CLOUD_STYLE") > 0) {
             compute("clouds");
         }
-        if (!end && hdr && (froxels || !volumetric)
+        if (!end && (froxels || !volumetric)
                 && (Options.on("DESERT_DUST") || Options.on("WEATHER_SANDSTORM") || Options.on("WEATHER_BLIZZARD"))) {
             compute("weather_fx");
         }
@@ -579,8 +578,10 @@ public final class Pipeline {
         releaseTargets();
         width = w;
         height = h;
+        // Half the memory to move in every pass over the whole screen, as Trace asks for unless told to be precise.
+        int color = Options.integer("HDR_PRECISION") == 0 ? GL_R11F_G11F_B10F : GL_RGBA16F;
         for (String name : List.of("colortex0", "colortex2", "colortex12")) {
-            int format = name.equals("colortex0") ? GL_RGBA16F : GL_RGBA8;
+            int format = name.equals("colortex0") ? color : GL_RGBA8;
             textures.put(name, cleared(Tex.create2D(format, w, h, true)));
             spare.put(name, cleared(Tex.create2D(format, w, h, true)));
         }
@@ -589,7 +590,7 @@ public final class Pipeline {
         }
         textures.put("weather", Tex.create2D(GL_RGBA8, w, h, false));
         textures.put("colortex3", Tex.create2D(GL_RGBA8, w, h, true));
-        textures.put("colortex14", Tex.create2D(hdr ? GL_RGBA8 : GL_RGBA16F, w, h, true));
+        textures.put("colortex14", Tex.create2D(GL_RGBA8, w, h, true));
         textures.put("colortex9", cleared(Tex.create2D(GL_RGBA16F, scale(w, 0.51f), scale(h, 0.51f), true)));
         textures.put("colortex11", cleared(Tex.create2D(programs.containsKey("air") ? GL_RGBA16F : GL_RG16F, w, h, true)));
         textures.put("colortex15", cleared(Tex.create2D(GL_RGBA16F, scale(w, 0.52f), scale(h, 0.26f), true)));
@@ -1001,7 +1002,7 @@ public final class Pipeline {
         Measure.mark("shafts");
         screenGroups("world_shafts", 0.5f, 8);
         Measure.mark("edges");
-        pass("edges", 1.0f, hdr ? "colortex0" : "colortex14");
+        pass("edges", 1.0f, "colortex0");
         if (specks(eye)) {
             Measure.mark("specks");
             screenGroups("storm", 1.0f, 16);
