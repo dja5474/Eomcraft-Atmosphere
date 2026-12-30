@@ -6,7 +6,7 @@ uniform sampler2D colortex0;
 uniform sampler2D colortex1;
 uniform sampler2D colortex2;
 uniform sampler2D colortex3;
-#if !defined HDR || defined SCENE_CLOUDS_COMPUTE || defined WEATHER_FX_COMPUTE
+#if defined SCENE_CLOUDS_COMPUTE || defined WEATHER_FX_COMPUTE
 uniform sampler2D colortex14;
 #endif
 uniform sampler2D depthtex0;
@@ -631,11 +631,7 @@ void main() {
     ScenePixel sp = ReadScenePixel(pixel);
     vec3 sceneColor = SceneColorAt(pixel, sp);
 
-#ifdef HDR
     vec3 color = sceneColor;
-#else
-    vec3 color = sceneColor + texelFetch(colortex14, pixel, 0).rgb;
-#endif
     color = ApplyGodrays(color, pixel, sp);
     color = ApplyFog(color, sp);
     color = ApplyNetherSky(color, sp);

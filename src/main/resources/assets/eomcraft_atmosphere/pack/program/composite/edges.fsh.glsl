@@ -28,17 +28,7 @@ uniform mat4 gbufferModelViewInverse;
 #define OUTLINE_DEPTH_TEXTURE depthtex1
 #endif
 
-#ifdef HDR
 /* RENDERTARGETS: 0 */
-#else
-/* RENDERTARGETS: 14 */
-
-/*
-const int colortex14Format = RGBA16F;
-const bool colortex14Clear = true;
-const vec4 colortex14ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
-*/
-#endif
 layout(location = 0) out vec4 edgeOutput;
 
 #include "/lib/water/water.glsl"
@@ -48,13 +38,5 @@ layout(location = 0) out vec4 edgeOutput;
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     vec3 sceneColor = texelFetch(colortex0, pixel, 0).rgb;
-#ifdef HDR
     edgeOutput = vec4(ApplyEdges(sceneColor, pixel), 1.0);
-#else
-    vec3 added = ApplyEdges(sceneColor, pixel) - sceneColor;
-    if (all(equal(added, vec3(0.0)))) {
-        discard;
-    }
-    edgeOutput = vec4(added, 1.0);
-#endif
 }
