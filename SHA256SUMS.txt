@@ -1,2 +1,2 @@
-48f49ce8f969fc41a0d5546a5789117c30c0d4bdce9e2ce523453da8fc3a2413  eomcraft-atmosphere-forge-1.20.1-0.1.6.jar
-bedc08da2020db7b7fa7a306e8b18561ca33b813acc417baf38bb8b32570d5a5  eomcraft-atmosphere-neoforge-1.21.1-0.1.6.jar
+1909a90077c379654518a7abcbae29e3c9be166e9c569ccbd9c2b4ab7cd46af6  eomcraft-atmosphere-forge-1.20.1-0.1.7.jar
+f76f31768a32f0e351756405b00d1bc78bd97e0580330c309844ec3f2a60e072  eomcraft-atmosphere-neoforge-1.21.1-0.1.7.jar

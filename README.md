@@ -1,17 +1,22 @@
-# Eomcraft Atmosphere 0.1.6 (NeoForge 1.21.1, Forge 1.20.1)
+# Eomcraft Atmosphere 0.1.7 (NeoForge 1.21.1, Forge 1.20.1)
 
 셰이더팩 **Trace 2.3.2**(제작: Exers)를 Iris 없이 쓰는 모드로 옮기고, 날씨와 포탈, 엔드 효과를 더한 비공식 모드입니다. 예전 이름은 TraceFX입니다.
 
 | 마인크래프트 | 받을 파일 |
 | --- | --- |
-| 1.21.1, NeoForge 21.1.x | `eomcraft-atmosphere-neoforge-1.21.1-0.1.6.jar` |
-| 1.20.1, Forge 47.1.3 이상 | `eomcraft-atmosphere-forge-1.20.1-0.1.6.jar` |
+| 1.21.1, NeoForge 21.1.x | `eomcraft-atmosphere-neoforge-1.21.1-0.1.7.jar` |
+| 1.20.1, Forge 47.1.3 이상 | `eomcraft-atmosphere-forge-1.20.1-0.1.7.jar` |
 
 **필요한 것:** OpenGL 4.3 이상 (macOS는 4.1, 시험 단계)
 
-**설치:** 게임 버전에 맞는 파일 하나만 `mods` 폴더에 넣습니다. 예전 jar(`tracefx-…-1.0.0.jar`, `eomcraft-atmosphere-…-0.1.jar`, `…-0.1.1.jar`, `…-0.1.2.jar`, `…-0.1.3.jar`, `…-0.1.4.jar`, `…-0.1.5.jar`)는 지워 주세요. 예전 설정은 이어받습니다.
+**설치:** 게임 버전에 맞는 파일 하나만 `mods` 폴더에 넣습니다. 예전 jar(`tracefx-…-1.0.0.jar`, `eomcraft-atmosphere-…-0.1.jar`, `…-0.1.1.jar`, `…-0.1.2.jar`, `…-0.1.3.jar`, `…-0.1.4.jar`, `…-0.1.5.jar`, `…-0.1.6.jar`)는 지워 주세요. 예전 설정은 이어받습니다.
 
 **조작:** K 셰이더 켜기/끄기, O 설정, I 성능 측정 화면
+
+**0.1.7에서 바뀐 것**
+- HDR을 끄면 물이 밝은 청록색으로 바래던 문제를 고쳤습니다.
+- HDR을 꺼도 구름과 날씨 효과를 절반 해상도로 빠르게 계산합니다.
+- 화면 버퍼를 절반 크기로 줄였습니다. 하늘에 색 띠가 보이면 설정에서 `HDR_PRECISION`을 1로 바꾸세요.
 
 **0.1.6에서 바뀐 것**
 - 모드가 많을 때 돌 같은 블록이 흔들리고 물 사이에 틈이 생기던 문제를 고쳤습니다.
@@ -56,4 +61,4 @@
 
 **뺀 기능:** 색 있는 블록 조명, 반사광(Bounce Light)
 
-라이선스: MPL-2.0. Trace: Copyright (C) 2026 Exers. 소스는 이 저장소의 `main` 브랜치(1.21.1, 커밋 47e3fb7)와 `forge-1.20.1` 브랜치(1.20.1, 커밋 3b98544)에 있습니다.
+라이선스: MPL-2.0. Trace: Copyright (C) 2026 Exers. 소스는 이 저장소의 `main` 브랜치(1.21.1, 커밋 867caf9)와 `forge-1.20.1` 브랜치(1.20.1, 커밋 f580846)에 있습니다.
